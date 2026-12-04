@@ -1,0 +1,20 @@
+<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="b-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a45"/><stop offset=".55" stop-color="#e2456b"/><stop offset="1" stop-color="#5b2a7a"/></linearGradient>
+    </defs>
+    <rect width="512" height="512" fill="url(#b-sky)"/>
+    <circle cx="350" cy="190" r="62" fill="#ffd59a" opacity=".95"/>
+    <path d="M0 330 L110 215 L180 280 L270 175 L380 300 L440 250 L512 310 V512 H0Z" fill="#3b1d55" opacity=".75"/>
+    <path d="M0 395 C120 360 230 372 512 345 V512 H0Z" fill="#1d0f2c"/>
+    <!-- car (side view) with roof box -->
+    <g fill="#1d0f2c" transform="translate(96 250)">
+      <rect x="70" y="18" width="150" height="26" rx="10"/>
+      <path d="M40 120 V92 C40 80 48 74 58 72 L92 50 C100 46 108 44 118 44 H222 C234 44 244 50 250 60 L268 84 C292 88 306 96 310 110 V120 Z"/>
+      <rect x="18" y="104" width="300" height="30" rx="12"/>
+      <circle cx="88" cy="140" r="30"/><circle cx="252" cy="140" r="30"/>
+    </g>
+    <g fill="#ffb27a" transform="translate(96 250)" opacity=".9">
+      <path d="M104 64 L124 54 H170 V80 H96Z"/><path d="M180 54 H222 C230 54 236 58 240 64 L252 80 H180Z"/>
+      <circle cx="88" cy="140" r="12"/><circle cx="252" cy="140" r="12"/>
+    </g>
+  </svg>

@@ -59,7 +59,8 @@ car-inventory/            ← מה שמתפרסם לאתר
   index.html              ← האפליקציה כולה (HTML + CSS + JS)
   sw.js                   ← service worker לעבודה בלי קליטה
   manifest.webmanifest    ← שם, צבעים ואייקון לאפליקציית מסך הבית
-  icon-*.png              ← אייקונים
+  icon.svg                ← מקור האייקון (רכב עם ארגז גג בשקיעה)
+  icon-*.png              ← האייקון בגדלים 180/192/512 (מיוצאים מ-icon.svg)
   CHANGELOG.md            ← היסטוריית גרסאות
 .github/workflows/pages.yml  ← פרסום אוטומטי ל-GitHub Pages
 archive/ha-addon/         ← הגרסה הקודמת כ-Home Assistant add-on (לא בשימוש)
