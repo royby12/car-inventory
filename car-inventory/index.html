@@ -110,8 +110,9 @@
   .zrow{display:flex;flex-direction:column;gap:3px;min-height:52px;flex-shrink:0}
   .zrow-name{font-size:11px;font-weight:700;color:var(--label2);direction:rtl;text-align:center;padding:2px 0}
   .zrow-cells{flex:1;display:flex;gap:6px;direction:ltr}
-  .zcells{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px;direction:ltr}
-  .zcell{flex:1 1 92px;min-width:92px;min-height:52px;position:relative;direction:rtl;text-align:right;background:var(--card);border-radius:12px;
+  .zcells{flex:1;min-width:0;display:flex;gap:6px;direction:ltr}
+  .zcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:6px}
+  .zcell{flex:1 1 auto;min-width:0;min-height:52px;position:relative;direction:rtl;text-align:right;background:var(--card);border-radius:12px;
     border:1.5px solid transparent;box-shadow:0 1px 2px rgba(0,0,0,.08);padding:7px 8px 30px;display:flex;flex-direction:column;gap:4px;color:var(--label)}
   .zcell:active{filter:brightness(.95)}
   .zcell.sel{border-color:var(--tint);box-shadow:0 0 0 3px color-mix(in srgb,var(--tint) 25%,transparent)}
@@ -918,9 +919,12 @@ function renderZonesMap(){
     if(!cells.length && !App.editMode) return '';
     const grow=cells.some(l=>(l.children||[]).length) ? 1.6 : 1;   // rows share the height evenly; a row with a compartment grid gets a bit more
     const plus=(side,mid)=>`<button class="zplus${mid?' mid':''}" data-row="${esc(r.id)}" data-side="${side}" aria-label="מיקום חדש: ${esc(r.name)}, צד ${ZONE_SIDE_LABEL[side]}">＋</button>`;
+    // one column per side that has locations (driver left, centre, passenger right); same-side locations stack inside it
+    const cols=ZONE_SIDES.map(side=>cells.filter(l=>l.zone.side===side)).filter(c=>c.length)
+      .map(c=>`<div class="zcol" style="flex-grow:${Math.max(...c.map(zoneWeight)).toFixed(2)}">${c.map(l=>zoneCellHtml(l, selTop)).join('')}</div>`).join('');
     const inner = App.editMode
-      ? plus('driver') + (cells.length ? `<div class="zcells">${cells.map(l=>zoneCellHtml(l, selTop)).join('')}</div>` : plus('center',true)) + plus('passenger')
-      : `<div class="zcells">${cells.map(l=>zoneCellHtml(l, selTop)).join('')}</div>`;
+      ? plus('driver') + (cells.length ? `<div class="zcells">${cols}</div>` : plus('center',true)) + plus('passenger')
+      : `<div class="zcells">${cols}</div>`;
     return `<div class="zrow" data-row="${esc(r.id)}" style="flex-grow:${grow.toFixed(2)}">
         ${App.editMode?`<button class="zrow-name" data-rowname="${esc(r.id)}">${esc(r.name)}</button>`:''}
         <div class="zrow-cells">${inner}</div>
@@ -2352,7 +2356,12 @@ function runSelfTests(){
     fresh(['a','b','c','d','e','f','g'].map((id,i)=>mkL(id,'תאי צד בתא מטען '+id,'cargo',ZONE_SIDES[i%3]))); renderApp();
     const cs=[...document.querySelectorAll('.zrow[data-row="cargo"] .zcell')];
     const ws=cs.map(e=>Math.round(e.getBoundingClientRect().width)), tops=new Set(cs.map(e=>Math.round(e.getBoundingClientRect().top)));
-    assert('zones: crowded row wraps and keeps cells readable', ws.every(w=>w>=84) && tops.size>=2, ws.join()+' / lines '+tops.size);
+    assert('zones: crowded row stays readable', ws.every(w=>w>=84), ws.join());
+    const box=id=>document.querySelector('.zcell[data-id="'+id+'"]').getBoundingClientRect();
+    const sameCol=ids=>ids.every(id=>Math.abs(box(id).left-box(ids[0]).left)<2) && new Set(ids.map(id=>Math.round(box(id).top))).size===ids.length;
+    const leftOf=(as,bs)=>as.every(a=>bs.every(b=>box(a).right<=box(b).left+1));
+    assert('zones: each side is a column (driver left, stacked)', sameCol(['a','d','g']) && sameCol(['b','e']) && sameCol(['c','f']) && leftOf(['a','d','g'],['b','e']) && leftOf(['b','e'],['c','f']),
+      ['a','d','g','b','e','c','f'].map(id=>Math.round(box(id).left)+':'+Math.round(box(id).top)).join(' '));
     fresh([mkL('dw','מגירה','drawer','center',{children:[{id:'k1',name:'תא ימין עליון',category:'',x:0,y:0,children:[],items:[{id:'i1',name:'a',qty:1},{id:'i2',name:'b',qty:1}]}]})]); renderApp();
     const tile=document.querySelector('.zcell[data-id="dw"] .zc-grid i');
     assert('zones: drawer compartments show their names and counts', tile && tile.textContent.includes('תא ימין עליון') && tile.textContent.includes('2'), tile&&tile.textContent);
