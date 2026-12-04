@@ -925,7 +925,41 @@ function renderZonesMap(){
     if(e.target.closest('.zc-edit')){ e.stopPropagation(); openEditDialog(c.dataset.id); return; }
     openLocationView(c.dataset.id);
   }));
+  box.querySelectorAll('.zrow-name').forEach(b=>b.addEventListener('click', ()=>openZoneRowMenu(b.dataset.rowname)));
   box.querySelectorAll('.zplus').forEach(b=>b.addEventListener('click', ()=>openCreateLocationDialog(null, {row:b.dataset.row, side:b.dataset.side})));
+}
+
+function promptText(title, value, okText){
+  return new Promise(res=>{
+    const modal=makeSheet();
+    modal.innerHTML=headHtml(title)+`<div class="modal-body"><div class="form-group">
+        <label class="field"><span>שם</span><input id="pt-in" value="${esc(value||'')}" autocomplete="off" enterkeyhint="done"></label></div>
+        <div class="btn-row"><button class="btn go" id="pt-ok">${okText||'שמירה'}</button><button class="btn" id="pt-cancel">ביטול</button></div></div>`;
+    const inp=modal.querySelector('#pt-in');
+    const done=v=>{ closeSheetOf(modal); res(v); };
+    modal.querySelector('[data-x]').addEventListener('click', ()=>done(null));
+    modal.querySelector('#pt-cancel').addEventListener('click', ()=>done(null));
+    modal.querySelector('#pt-ok').addEventListener('click', ()=>{ const v=inp.value.trim(); if(!v){ inp.focus(); return; } done(v); });
+    inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); modal.querySelector('#pt-ok').click(); } });
+    setTimeout(()=>inp.focus(), 0);
+  });
+}
+function openZoneRowMenu(rowId){
+  const row=Store.state.meta.zoneRows.find(r=>r.id===rowId); if(!row) return;
+  const addRow=where=>promptText('שורה חדשה','','הוספה').then(n=>{ if(n) Store.mutate(st=>addZoneRow(st,rowId,where,n)); });
+  actionSheet(row.name, [
+    {label:'שינוי שם', run:()=>promptText('שינוי שם שורה', row.name).then(n=>{ if(n) Store.mutate(st=>renameZoneRow(st,rowId,n)); })},
+    {label:'הזזה קדימה', run:()=>Store.mutate(st=>moveZoneRow(st,rowId,-1))},
+    {label:'הזזה אחורה', run:()=>Store.mutate(st=>moveZoneRow(st,rowId,1))},
+    {label:'שורה חדשה לפני', run:()=>addRow('before')},
+    {label:'שורה חדשה אחרי', run:()=>addRow('after')},
+    {label:'מחיקת השורה', danger:true, run:()=>{
+      if(Store.state.locations.some(l=>l.zone && l.zone.row===rowId)){
+        confirmDialog('אי אפשר למחוק שורה שיש בה מיקומים. העבירו אותם קודם לשורה אחרת.',{okText:'הבנתי'}); return;
+      }
+      confirmDialog(`למחוק את השורה "${row.name}"?`,{danger:true,okText:'מחיקה'}).then(ok=>{ if(ok) Store.mutate(st=>deleteZoneRow(st,rowId)); });
+    }}
+  ]);
 }
 
 function carSvg(){
@@ -1166,6 +1200,27 @@ function migrateZones(state){
   if(state.meta.zonesLayout===ZONES_VERSION) return false;
   ensureZones(state); state.meta.zonesLayout=ZONES_VERSION;
   return true;
+}
+// Row management (edit mode in the zones view). Locations reference rows by id, so renames keep membership.
+function renameZoneRow(state, id, name){
+  const r=(state.meta.zoneRows||[]).find(x=>x.id===id), n=String(name||'').trim();
+  if(!r || !n) return false; r.name=n; return true;
+}
+function moveZoneRow(state, id, delta){
+  const rows=state.meta.zoneRows||[], i=rows.findIndex(r=>r.id===id), j=i+delta;
+  if(i<0 || j<0 || j>=rows.length) return false;
+  [rows[i],rows[j]]=[rows[j],rows[i]]; return true;
+}
+function addZoneRow(state, refId, where, name){
+  const rows=state.meta.zoneRows||[], i=rows.findIndex(r=>r.id===refId);
+  const row={id:uid('row'), name:String(name||'').trim()||'שורה חדשה'};
+  rows.splice(i<0 ? rows.length : (where==='before' ? i : i+1), 0, row);
+  return row;
+}
+function deleteZoneRow(state, id){
+  const rows=state.meta.zoneRows||[], i=rows.findIndex(r=>r.id===id);
+  if(i<0 || rows.length<=1 || (state.locations||[]).some(l=>l.zone && l.zone.row===id)) return false;
+  rows.splice(i,1); return true;
 }
 
 
@@ -2326,6 +2381,27 @@ function runSelfTests(){
     assert('zones: sub-location dialogs have no zone fields', !m.querySelector('#lm-row'));
     closeSheetOf(m);
     document.querySelectorAll('.modal-backdrop').forEach(x=>x.remove()); viewLoc=null; viewCurrentId=null;
+    if(savedPref===null) localStorage.removeItem(UI_KEY); else localStorage.setItem(UI_KEY,savedPref);
+    App.tab=savedTab; App.editMode=savedEdit;
+  })();
+
+  // zone rows: rename / reorder / add / delete
+  (function(){
+    const savedPref=localStorage.getItem(UI_KEY), savedTab=App.tab, savedEdit=App.editMode;
+    const st=()=>({version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS)},locations:[
+      {id:'c',name:'C',category:'',x:.5,y:.8,icon:'',color:'',children:[],items:[],zone:{row:'cargo',side:'center',size:'auto'}}]});
+    Store.state=st(); App.tab='map'; App.editMode=true; UiPref.set({view:'zones'});
+    const ok=renameZoneRow(Store.state,'cargo','תא מטען אחורי'); renderApp();
+    assert('rows: rename keeps membership', ok && Store.state.locations[0].zone.row==='cargo' && document.querySelector('.zrow-name[data-rowname="cargo"]').textContent==='תא מטען אחורי');
+    assert('rows: rename rejects empty', renameZoneRow(Store.state,'cargo','   ')===false && Store.state.meta.zoneRows.find(r=>r.id==='cargo').name==='תא מטען אחורי');
+    const s2=st(); const ids=()=>s2.meta.zoneRows.map(r=>r.id);
+    const m1=moveZoneRow(s2,'front',-1), m2=moveZoneRow(s2,ids()[0],-1), m3=moveZoneRow(s2,ids()[ids().length-1],1);
+    assert('rows: move forward/back and bounds', m1 && ids()[0]==='front' && m2===false && m3===false, ids().join());
+    const s3=st(); const nr=addZoneRow(s3,'rear','after','בגאז׳'); const before=addZoneRow(s3,'dash','before','גג קדמי');
+    const i3=s3.meta.zoneRows.map(r=>r.id);
+    assert('rows: add before/after', nr && nr.name==='בגאז׳' && i3.indexOf(nr.id)===i3.indexOf('rear')+1 && i3[0]===before.id);
+    const s4=st(); const blocked=deleteZoneRow(s4,'cargo'); s4.locations[0].zone.row='rear'; const done=deleteZoneRow(s4,'cargo');
+    assert('rows: delete blocked when occupied', blocked===false && done===true && !s4.meta.zoneRows.some(r=>r.id==='cargo') && ensureZones(s4)===false);
     if(savedPref===null) localStorage.removeItem(UI_KEY); else localStorage.setItem(UI_KEY,savedPref);
     App.tab=savedTab; App.editMode=savedEdit;
   })();
