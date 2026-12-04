@@ -13,256 +13,322 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <title>מלאי הרכב — Subaru Forester</title>
 <style>
+  /* ===== Tokens (iOS system palette; light + dark follow the phone) ===== */
   :root{
-    --bg:#0b1119; --bg2:#111a25; --surf:#16212f; --surf2:#1d2b3c; --surf3:#25374b;
-    --line:#28394d; --line2:#37506a;
-    --text:#eaf1f8; --muted:#93a7bb; --faint:#607488;
-    --accent:#5b9dff; --accent2:#37dca0; --warn:#ffb454; --danger:#ff6b6b;
-    --dot:#5b9dff;
-    --shadow:0 12px 40px rgba(0,0,0,.5);
-    --sheet-shadow:0 -8px 40px rgba(0,0,0,.55);
-    --r:16px; --r-sm:10px;
-    --safe-b:env(safe-area-inset-bottom,0px);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,"Noto Sans Hebrew","Arial Hebrew",sans-serif;
+    --bg:#f2f2f7; --card:#ffffff; --card2:#f7f7fa; --fill:rgba(118,118,128,.12); --fill2:rgba(118,118,128,.2);
+    --label:#000000; --label2:rgba(60,60,67,.62); --label3:rgba(60,60,67,.32);
+    --sep:rgba(60,60,67,.18);
+    --blue:#007aff; --green:#34c759; --orange:#ff9500; --red:#ff3b30;
+    --tint:var(--blue);
+    --nav1:#0e1c2c; --nav2:#18304a;          /* title band: always dark so the status bar stays legible */
+    --map-bg:radial-gradient(900px 520px at 50% 0%,#e6edf5 0%,#eef1f6 55%,#f2f2f7 100%);
+    --shadow:0 8px 30px rgba(0,0,0,.12);
+    --sheet-shadow:0 -10px 40px rgba(0,0,0,.18);
+    --dot:#0a84ff;
+    --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+    --tabbar-h:56px;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","Helvetica Neue",Arial,"Noto Sans Hebrew","Arial Hebrew",sans-serif;
+    color-scheme:light dark;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#000000; --card:#1c1c1e; --card2:#2c2c2e; --fill:rgba(118,118,128,.24); --fill2:rgba(118,118,128,.36);
+      --label:#ffffff; --label2:rgba(235,235,245,.62); --label3:rgba(235,235,245,.3);
+      --sep:rgba(84,84,88,.6);
+      --blue:#0a84ff; --green:#30d158; --orange:#ff9f0a; --red:#ff453a;
+      --nav1:#0b1520; --nav2:#132538;
+      --map-bg:radial-gradient(900px 520px at 50% 0%,#14202d 0%,#0a0f15 60%,#000 100%);
+      --shadow:0 8px 30px rgba(0,0,0,.5);
+      --sheet-shadow:0 -10px 40px rgba(0,0,0,.6);
+    }
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none !important}
   html,body{margin:0;height:100%}
-  body{
-    background:radial-gradient(1100px 520px at 72% -8%,#1a2a3d 0%,var(--bg) 60%);
-    color:var(--text);height:100vh;overflow:hidden;
-  }
+  body{background:var(--bg);color:var(--label);height:100vh;height:100dvh;overflow:hidden;font-size:17px;-webkit-font-smoothing:antialiased}
   #app{height:100%;display:flex;flex-direction:column;min-height:0}
-  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
-  input{font-family:inherit}
-  ::-webkit-scrollbar{width:10px;height:10px}
-  ::-webkit-scrollbar-thumb{background:var(--line2);border-radius:99px;border:3px solid transparent;background-clip:content-box}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit;padding:0;font-size:inherit}
+  input,select{font-family:inherit;color:var(--label)}
+  svg.ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
-  /* ---------- Topbar ---------- */
-  .topbar{
-    flex:none;display:flex;align-items:center;gap:10px;padding:10px 14px;
-    padding-top:calc(10px + env(safe-area-inset-top,0px));
-    background:linear-gradient(180deg,rgba(29,43,60,.92),rgba(22,33,47,.72));
-    border-bottom:1px solid var(--line);backdrop-filter:blur(12px);position:relative;z-index:20;
-  }
-  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;white-space:nowrap}
-  .brand small{color:var(--muted);font-weight:600;font-size:12px}
-  .save-status{font-size:12px;margin-inline-start:10px;padding:2px 8px;border-radius:10px;white-space:nowrap;font-weight:700}
-  .save-status.saving{background:#2b3a4a;color:#9fc0e0}
-  .save-status.saved{background:#1f3d2f;color:#5be0a0}
-  .save-status.error,.save-status.conflict{background:#4a2530;color:#ff8a9a}
-  .toolbar{margin-inline-start:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-  .icon-btn{
-    display:inline-flex;align-items:center;gap:6px;background:var(--surf);border:1px solid var(--line2);
-    border-radius:11px;padding:8px 11px;font-size:13px;font-weight:700;color:var(--text);transition:.15s;line-height:1;
-  }
-  .icon-btn .ib-emoji{font-size:15px}
-  .icon-btn:hover{background:var(--surf2);border-color:var(--accent)}
-  .icon-btn:active{transform:scale(.95)}
-  .icon-btn.active{background:var(--accent);border-color:var(--accent);color:#06101f}
-  .icon-btn.primary{background:var(--accent2);border-color:var(--accent2);color:#052a1f}
+  /* ===== Title band ===== */
+  .nav{flex:none;position:relative;z-index:20;color:#fff;
+    background:linear-gradient(160deg,var(--nav2),var(--nav1));
+    padding:calc(var(--safe-t) + 10px) 16px 14px}
+  .nav-row{display:flex;align-items:flex-end;gap:12px}
+  .nav-title{flex:1;min-width:0}
+  .nav-title h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.4px;line-height:1.1}
+  .nav-sub{margin:3px 0 0;font-size:13px;color:rgba(255,255,255,.62);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nav-actions{display:flex;gap:8px;align-items:center;padding-bottom:3px}
+  .nav-btn{height:34px;padding:0 14px;border-radius:99px;background:rgba(255,255,255,.14);color:#fff;font-size:15px;font-weight:600;
+    display:inline-flex;align-items:center;gap:6px}
+  .nav-btn:active{background:rgba(255,255,255,.24)}
+  .nav-btn.on{background:#fff;color:var(--nav1)}
+  .nav-btn.round{width:34px;padding:0;justify-content:center}
+  .nav-btn svg.ic{width:18px;height:18px}
+  .save-status{font-size:12px;padding:2px 8px;border-radius:99px;font-weight:600;background:rgba(255,59,48,.25);color:#ffb3ad}
 
-  /* ---------- Statbar ---------- */
-  .statbar{flex:none;display:flex;gap:8px;padding:8px 14px;overflow-x:auto;border-bottom:1px solid var(--line);background:rgba(11,17,25,.4)}
-  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--surf);border:1px solid var(--line);
-    border-radius:99px;padding:5px 12px;font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}
-  button.chip{font-family:inherit;cursor:pointer}
-  .chip.warn{background:#3d2f17;border-color:#7a5a24;color:var(--warn)}
-  .chip b{color:var(--text)}
-  .chip.ok b{color:var(--accent2)}
+  /* backup reminder banner (inside the title band) */
+  .banner{margin-top:12px;width:100%;display:flex;align-items:center;gap:10px;text-align:start;
+    background:rgba(255,159,10,.16);border:1px solid rgba(255,159,10,.35);color:#ffd08a;border-radius:12px;padding:9px 12px;font-size:14px}
+  .banner b{color:#fff;font-weight:600}
+  .banner .cta{margin-inline-start:auto;background:#ff9f0a;color:#1b1200;font-weight:700;border-radius:99px;padding:4px 12px;font-size:13px;flex:none}
 
-  /* ---------- Stage ---------- */
-  main.stage{flex:1 1 0;min-height:0;position:relative;overflow:hidden}
-  .map-viewport{position:absolute;inset:0;overflow:hidden;touch-action:none;display:grid;place-items:center;cursor:grab}
+  /* ===== Content + panels ===== */
+  .content{flex:1 1 0;min-height:0;position:relative}
+  .panel{position:absolute;inset:0;padding-bottom:calc(var(--tabbar-h) + var(--safe-b))}
+  .panel.scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px 16px calc(var(--tabbar-h) + var(--safe-b) + 24px)}
+
+  /* ===== Tab bar ===== */
+  .tabbar{position:fixed;inset-inline:0;bottom:0;z-index:50;display:flex;
+    height:calc(var(--tabbar-h) + var(--safe-b));padding-bottom:var(--safe-b);
+    background:color-mix(in srgb,var(--card) 82%,transparent);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+    border-top:.5px solid var(--sep)}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--label2);font-size:10.5px;font-weight:600;position:relative}
+  .tab svg.ic{width:25px;height:25px;stroke-width:1.9}
+  .tab.on{color:var(--tint)}
+  .tab .tab-dot{position:absolute;top:6px;inset-inline-end:calc(50% - 20px);width:8px;height:8px;border-radius:50%;background:var(--orange)}
+
+  /* ===== Map ===== */
+  .map-panel{background:var(--map-bg)}
+  .map-viewport{position:absolute;inset:0;bottom:calc(var(--tabbar-h) + var(--safe-b));overflow:hidden;touch-action:none;display:grid;place-items:center;cursor:grab}
   .map-viewport:active{cursor:grabbing}
   #car-map{width:100%;height:100%;display:grid;place-items:center;transform-origin:0 0;will-change:transform}
-  .zoom-ctl{position:absolute;bottom:calc(14px + var(--safe-b));inset-inline-start:14px;display:flex;flex-direction:column;gap:8px;z-index:8}
-  .zoom-ctl button{width:42px;height:42px;border-radius:12px;background:rgba(29,43,60,.92);border:1px solid var(--line2);
-    color:var(--text);font-size:20px;font-weight:700;display:grid;place-items:center;backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.4);line-height:1}
-  .zoom-ctl button:hover{border-color:var(--accent);background:var(--surf2)}
-  .zoom-ctl button:active{transform:scale(.92)}
-  .zoom-ctl .z-level{font-size:11px;font-weight:800;color:var(--muted);text-align:center;background:rgba(29,43,60,.92);border:1px solid var(--line2);border-radius:10px;padding:3px 0}
-  .hint{position:absolute;bottom:calc(12px + var(--safe-b));inset-inline:0;text-align:center;color:var(--faint);font-size:12px;pointer-events:none}
-  .car-stage{position:relative;height:min(98%,820px);aspect-ratio:360/760;width:auto;max-width:100%;transition:filter .3s}
-  .car-svg{width:100%;height:100%;display:block;filter:drop-shadow(0 18px 34px rgba(0,0,0,.5))}
-  .car-stage.editing{outline:2px dashed var(--accent2);outline-offset:10px;border-radius:40px}
+  .car-stage{position:relative;height:min(94%,820px);aspect-ratio:360/760;width:auto;max-width:100%}
+  .car-svg{width:100%;height:100%;display:block;filter:drop-shadow(0 18px 30px rgba(0,0,0,.28))}
+  .car-stage.editing{outline:2px dashed var(--orange);outline-offset:8px;border-radius:44px}
+  .zoom-ctl{position:absolute;bottom:calc(var(--tabbar-h) + var(--safe-b) + 14px);inset-inline-start:14px;z-index:8;display:flex;flex-direction:column;
+    background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+  .zoom-ctl button{width:44px;height:42px;display:grid;place-items:center;color:var(--label)}
+  .zoom-ctl button + button,.zoom-ctl .z-level + button{border-top:.5px solid var(--sep)}
+  .zoom-ctl button:active{background:var(--fill)}
+  .zoom-ctl svg.ic{width:20px;height:20px}
+  .zoom-ctl .z-level{font-size:11px;font-weight:700;color:var(--label2);text-align:center;padding:4px 0;border-top:.5px solid var(--sep)}
+  .edit-hint{position:absolute;top:12px;inset-inline:16px;z-index:8;display:flex;align-items:center;gap:8px;
+    background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--label2);box-shadow:var(--shadow)}
+  .edit-hint b{color:var(--orange)}
 
   .dot{position:absolute;width:44px;height:44px;padding:0;border:0;transform:translate(-50%,-50%) scale(var(--inv,1));transform-origin:center;z-index:5;touch-action:none}
-  .dot-icon{
-    width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:21px;
-    background:radial-gradient(circle at 30% 28%,color-mix(in srgb,var(--dot) 72%,white),var(--dot));
-    border:2.5px solid rgba(255,255,255,.9);box-shadow:0 4px 14px rgba(0,0,0,.55);position:relative;transition:transform .18s;
-  }
-  .dot:hover .dot-icon,.dot:active .dot-icon{transform:scale(1.14)}
-  .dot.sel .dot-icon{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent2) 70%,transparent),0 4px 14px rgba(0,0,0,.55)}
-  .dot::after{content:"";position:absolute;top:0;left:0;width:44px;height:44px;border-radius:50%;border:2px solid var(--dot);opacity:.55;animation:pulse 2.6s ease-out infinite;pointer-events:none}
-  @keyframes pulse{0%{transform:scale(1);opacity:.5}70%{transform:scale(1.95);opacity:0}100%{opacity:0}}
-  .dot-badge{position:absolute;top:-6px;inset-inline-start:-6px;min-width:19px;height:19px;padding:0 5px;
-    background:var(--accent2);color:#052a1f;border-radius:99px;font-size:11px;font-weight:800;display:grid;place-items:center;border:2px solid var(--bg);z-index:6}
-  .dot-label{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;background:rgba(6,14,22,.88);padding:2px 8px;border-radius:7px;white-space:nowrap;
-    border:1px solid var(--line2);max-width:128px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px rgba(0,0,0,.4)}
-  .dot-edit{position:absolute;top:-7px;inset-inline-end:-7px;background:var(--warn);color:#3a2600;width:20px;height:20px;
-    border-radius:50%;font-size:11px;display:grid;place-items:center;border:2px solid var(--bg);z-index:7}
-  .dot.dim{opacity:.24;filter:grayscale(.7)}
-  .dot.match .dot-icon{box-shadow:0 0 0 4px var(--warn),0 4px 14px rgba(0,0,0,.55)}
+  .dot-icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:21px;
+    background:linear-gradient(180deg,color-mix(in srgb,var(--dot) 78%,white),var(--dot));
+    border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);transition:transform .18s}
+  .dot:active .dot-icon{transform:scale(1.12)}
+  .dot.sel .dot-icon{box-shadow:0 0 0 4px color-mix(in srgb,var(--dot) 45%,transparent),0 3px 10px rgba(0,0,0,.35)}
+  .dot-badge{position:absolute;top:-5px;inset-inline-start:-5px;min-width:20px;height:20px;padding:0 5px;background:#fff;color:#000;
+    border-radius:99px;font-size:11.5px;font-weight:700;display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.3);z-index:6}
+  .dot-label{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);font-size:11px;font-weight:600;
+    background:color-mix(in srgb,var(--card) 92%,transparent);color:var(--label);padding:2px 8px;border-radius:7px;white-space:nowrap;
+    max-width:128px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 5px rgba(0,0,0,.2)}
+  .dot-edit{position:absolute;top:-6px;inset-inline-end:-6px;background:var(--orange);color:#fff;width:22px;height:22px;
+    border-radius:50%;font-size:12px;display:grid;place-items:center;border:2px solid #fff;z-index:7}
 
-  /* ---------- Modal / bottom-sheet ---------- */
-  .modal-backdrop{position:fixed;inset:0;background:rgba(4,8,13,.62);z-index:100;backdrop-filter:blur(4px);
-    display:flex;align-items:flex-end;justify-content:center;animation:fade .2s ease}
-  @keyframes fade{from{opacity:0}to{opacity:1}}
-  .modal{background:var(--surf);border:1px solid var(--line2);width:100%;max-width:520px;max-height:90vh;
-    display:flex;flex-direction:column;box-shadow:var(--sheet-shadow);
-    border-radius:22px 22px 0 0;padding-bottom:var(--safe-b);animation:sheetUp .28s cubic-bezier(.22,1,.36,1)}
+  /* ===== Grouped lists (iOS "inset grouped") ===== */
+  .sec-head{display:flex;align-items:center;gap:8px;margin:22px 4px 7px;min-height:22px}
+  .sec-head:first-child{margin-top:8px}
+  .sec-label{font-size:13px;color:var(--label2);font-weight:500;flex:1}
+  .sec-link{font-size:15px;color:var(--tint);font-weight:500}
+  .sec-foot{font-size:12.5px;color:var(--label2);margin:7px 4px 0;line-height:1.45}
+  .group{background:var(--card);border-radius:12px;overflow:hidden;list-style:none;margin:0;padding:0}
+  .row{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:10px 16px;text-align:start;color:var(--label);position:relative;font-size:16px}
+  .group > .row + .row::before,.group > * + * > .row::before,.group > .item + .item::before{content:"";position:absolute;top:0;inset-inline-start:16px;inset-inline-end:0;border-top:.5px solid var(--sep)}
+  .row:active{background:var(--fill)}
+  .row .r-icon{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:17px;background:var(--fill);flex:none}
+  .row .r-icon.blue{background:var(--blue);color:#fff}
+  .row .r-icon.green{background:var(--green);color:#fff}
+  .row .r-icon.orange{background:var(--orange);color:#fff}
+  .row .r-icon svg.ic{width:18px;height:18px}
+  .row .r-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+  .row .r-text small{font-size:13px;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .r-val{color:var(--label2);font-size:15px}
+  .row .chev{color:var(--label3);width:16px;height:16px;transform:scaleX(-1)}
+  .row.danger{color:var(--red)}
+  .row.tint{color:var(--tint)}
+  .row[disabled]{opacity:.35;pointer-events:none}
+  .muted{color:var(--label2);font-size:14px;text-align:center;padding:18px}
+  .badge{background:var(--fill);color:var(--label2);border-radius:99px;font-size:12.5px;font-weight:600;padding:2px 9px;flex:none}
+  .badge.hi{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
+  .badge.mid{background:color-mix(in srgb,var(--orange) 18%,transparent);color:var(--orange)}
+
+  /* list tab: category sections */
+  .cat-head{display:flex;align-items:center;gap:4px;margin:20px 0 7px}
+  .cat-head:first-child{margin-top:6px}
+  .cat-label{flex:1;display:flex;align-items:center;gap:6px;padding:2px 4px;text-align:start;font-size:13px;color:var(--label2);font-weight:500}
+  .cat-label .cat-chevron{display:inline-grid;transition:transform .18s}
+  .cat-label .cat-chevron svg.ic{width:14px;height:14px}
+  .cat-label.collapsed .cat-chevron{transform:rotate(90deg)}
+  .cat-label .cat-count{margin-inline-start:4px;color:var(--label3)}
+  .cat-edit{font-size:15px;color:var(--tint);padding:2px 6px}
+  .tree{background:var(--card);border-radius:12px;overflow:hidden}
+  .tree-row{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:9px 16px;text-align:start;position:relative;font-size:16px;color:var(--label)}
+  .tree-row + .tree-row::before{content:"";position:absolute;top:0;inset-inline-start:58px;inset-inline-end:0;border-top:.5px solid var(--sep)}
+  .tree-row:active{background:var(--fill)}
+  .tree-row[disabled]{opacity:.35}
+  .tree-row .tr-icon{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:17px;background:var(--fill);flex:none}
+  .tree-row .tr-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tree-row .tr-count{color:var(--label2);font-size:15px}
+  .tree-row .chev{color:var(--label3);width:16px;height:16px;transform:scaleX(-1)}
+
+  /* search tab */
+  .search-wrap{position:sticky;top:-8px;z-index:3;background:var(--bg);padding:8px 0 10px;margin-top:-8px}
+  .search-box{display:flex;align-items:center;gap:8px;background:var(--fill);border-radius:11px;padding:0 10px;height:40px;color:var(--label2)}
+  .search-box svg.ic{width:18px;height:18px}
+  .search-box input{flex:1;border:0;background:none;font-size:17px;outline:none;height:100%;min-width:0}
+  .search-box input::placeholder{color:var(--label2)}
+  .result mark{background:color-mix(in srgb,var(--orange) 30%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+
+  /* ===== Sheets ===== */
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100;display:flex;align-items:flex-end;justify-content:center;animation:fade .22s ease}
+  @keyframes fade{from{background:rgba(0,0,0,0)}to{background:rgba(0,0,0,.4)}}
+  .modal{background:var(--bg);width:100%;max-width:560px;max-height:calc(100% - var(--safe-t) - 12px);display:flex;flex-direction:column;
+    border-radius:14px 14px 0 0;box-shadow:var(--sheet-shadow);animation:sheetUp .34s cubic-bezier(.2,.9,.25,1);overflow:hidden}
+  .modal.tall{height:calc(100% - var(--safe-t) - 12px)}
   @keyframes sheetUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
-  .modal::before{content:"";display:block;width:42px;height:5px;border-radius:99px;background:var(--line2);margin:9px auto 4px}
-  .modal-head{display:flex;align-items:center;gap:10px;padding:6px 18px 12px;border-bottom:1px solid var(--line)}
-  .modal-head h3{margin:0;font-size:18px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .modal-x{width:34px;height:34px;border-radius:50%;background:var(--surf2);display:grid;place-items:center;font-size:16px;flex:none}
-  .modal-x:hover{background:var(--surf3)}
-  .modal-body{padding:16px 18px;overflow:auto;flex:1}
+  .modal::before{content:"";display:block;width:36px;height:5px;border-radius:99px;background:var(--label3);margin:6px auto 0;flex:none}
+  .modal-head{display:flex;align-items:center;gap:10px;padding:8px 14px 10px;flex:none}
+  .modal-head h3{margin:0;font-size:17px;font-weight:600;flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .modal-head .spacer{width:32px;flex:none}
+  .circle-btn{width:32px;height:32px;border-radius:50%;background:var(--fill);color:var(--label2);display:grid;place-items:center;flex:none}
+  .circle-btn svg.ic{width:16px;height:16px;stroke-width:2.6}
+  .circle-btn:active{background:var(--fill2)}
+  .modal-body{padding:4px 16px 20px;overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}
+  .modal-foot{flex:none;padding:10px 16px calc(10px + var(--safe-b));background:color-mix(in srgb,var(--bg) 88%,transparent);
+    backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:.5px solid var(--sep)}
 
-  .breadcrumb{display:flex;align-items:center;gap:3px;flex-wrap:wrap;font-size:12px;margin-bottom:10px}
-  .crumb{color:var(--accent2);font-weight:700;font-size:12px;padding:3px 6px;border-radius:7px}
-  .crumb:hover{background:var(--surf2)}
-  .crumb.cur{color:var(--text)}
-  .sep{color:var(--faint)}
+  /* location sheet header */
+  .loc-hero{display:flex;align-items:center;gap:12px;padding:2px 2px 4px}
+  .loc-hero .lh-icon{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font-size:28px;flex:none;
+    background:linear-gradient(180deg,color-mix(in srgb,var(--dot) 30%,var(--card)),color-mix(in srgb,var(--dot) 14%,var(--card)))}
+  .loc-hero h2{margin:0;font-size:22px;font-weight:700;line-height:1.2}
+  .loc-hero p{margin:2px 0 0;font-size:13.5px;color:var(--label2)}
+  .breadcrumb{display:flex;align-items:center;gap:2px;flex-wrap:wrap;margin:0 0 10px;font-size:14px}
+  .crumb{color:var(--tint);font-size:14px;padding:2px 2px}
+  .crumb.cur{color:var(--label2)}
+  .sep{color:var(--label3);font-size:13px;padding:0 2px}
 
-  .view-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
-  .pill{display:inline-flex;align-items:center;gap:6px;background:var(--surf2);border:1px solid var(--line2);
-    border-radius:99px;padding:7px 13px;font-size:12.5px;font-weight:700}
-  .pill:hover{border-color:var(--accent)}
-  .pill.danger{color:var(--danger)}
-  .pill.danger:hover{border-color:var(--danger)}
+  /* sub-location tiles */
+  .tiles{display:grid;gap:10px}
+  .tile{position:relative;background:var(--card);border-radius:14px;padding:12px;min-height:92px;display:flex;flex-direction:column;gap:4px;cursor:pointer;
+    transition:transform .12s}
+  .tile:active{transform:scale(.97)}
+  .tile .t-icon{font-size:22px;line-height:1}
+  .tile b{font-size:14.5px;font-weight:600;line-height:1.25;overflow-wrap:anywhere;padding-inline-end:22px}
+  .tile em{font-style:normal;font-size:12.5px;color:var(--label2);margin-top:auto}
+  .tile .t-more{position:absolute;top:6px;inset-inline-end:6px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--label2)}
+  .tile .t-more:active{background:var(--fill)}
+  .tile .t-more svg.ic{width:18px;height:18px}
+  .tiles.animate .tile{opacity:0;transform:translateY(10px);animation:tileIn .38s cubic-bezier(.2,.9,.25,1) forwards}
+  @keyframes tileIn{to{opacity:1;transform:none}}
 
-  /* in-app confirm (native confirm() is unreliable in mobile webviews / file://) */
-  .confirm-bd{align-items:center;z-index:130;padding:24px}
-  .confirm-box{background:var(--surf);border:1px solid var(--line2);border-radius:18px;max-width:360px;width:100%;
-    padding:20px;box-shadow:var(--sheet-shadow);animation:pop .18s ease}
-  @keyframes pop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
-  .confirm-msg{margin:0 0 18px;font-size:15px;line-height:1.55}
-  .confirm-actions{display:flex;gap:10px;justify-content:flex-start}
-  .confirm-btn{border-radius:11px;padding:11px 20px;font-size:14px;font-weight:700;border:1px solid var(--line2);
-    background:var(--surf2);color:var(--text);touch-action:manipulation}
-  .confirm-btn.ok{background:var(--accent);border-color:var(--accent);color:#04121f}
-  .confirm-btn.ok.danger{background:var(--danger);border-color:var(--danger);color:#fff}
-  .confirm-btn.cancel:hover{border-color:var(--accent)}
+  /* items */
+  ul.items{list-style:none;margin:0;padding:0;background:var(--card);border-radius:12px;overflow:hidden}
+  .item{position:relative}
+  .item + .item::before{content:"";position:absolute;top:0;inset-inline-start:16px;inset-inline-end:0;border-top:.5px solid var(--sep);z-index:1}
+  .selecting .item + .item::before{inset-inline-start:52px}
+  .it-main{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:46px;cursor:pointer}
+  .it-main:active{background:var(--fill)}
+  .it-check{width:24px;height:24px;border-radius:50%;border:2px solid var(--label3);flex:none;display:grid;place-items:center;transition:.12s}
+  .item.selected .it-check{background:var(--tint);border-color:var(--tint)}
+  .item.selected .it-check::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.4px 2.4px 0;transform:translateY(-1px) rotate(45deg)}
+  .it-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .it-name{font-size:16px;overflow-wrap:anywhere}
+  .it-note-txt{font-size:13px;color:var(--label2);overflow-wrap:anywhere}
+  .it-qty-badge{font-size:14px;color:var(--label2);font-weight:600;flex:none}
+  .it-edit{display:flex;flex-direction:column;gap:10px;padding:2px 16px 14px;animation:fade2 .18s ease}
+  @keyframes fade2{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  .it-edit-row{display:flex;align-items:center;gap:10px}
+  .it-edit-row > span{font-size:14px;color:var(--label2);width:52px;flex:none}
+  .stepper{display:inline-flex;align-items:center;background:var(--fill);border-radius:9px;overflow:hidden}
+  .stepper button{width:40px;height:34px;display:grid;place-items:center;color:var(--label)}
+  .stepper button:active{background:var(--fill2)}
+  .stepper svg.ic{width:16px;height:16px;stroke-width:2.4}
+  .it-qty{width:44px;height:34px;border:0;background:none;text-align:center;font-size:16px;font-weight:600;-moz-appearance:textfield;
+    border-inline:.5px solid var(--sep)}
+  .it-qty::-webkit-inner-spin-button,.it-qty::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+  .it-note{flex:1;min-width:0;height:36px;border:0;border-radius:9px;background:var(--fill);padding:0 10px;font-size:15px;outline:none}
+  .it-edit-acts{display:flex;gap:8px}
+  .chip-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:99px;background:var(--fill);font-size:14px;font-weight:600;color:var(--tint)}
+  .chip-btn.danger{color:var(--red)}
+  .chip-btn svg.ic{width:16px;height:16px}
+  .chip-btn:active{background:var(--fill2)}
 
-  /* drawer / sub-locations */
-  .drawer{background:linear-gradient(180deg,var(--bg2),var(--surf));border:1px solid var(--line2);border-radius:14px;
-    padding:14px;margin-bottom:18px;position:relative;overflow:hidden}
-  .drawer::before{content:"";position:absolute;top:0;inset-inline:0;height:5px;background:linear-gradient(90deg,transparent,var(--line2),transparent)}
-  .drawer-grid{display:grid;gap:10px}
-  .subcard{display:flex;flex-direction:column;gap:3px;text-align:start;background:var(--surf2);border:1px solid var(--line2);
-    border-radius:12px;padding:12px;padding-inline-end:84px;color:var(--text);min-height:74px;position:relative;transition:.15s;overflow:hidden}
-  .subcard{cursor:pointer}
-  .subcard:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.3)}
-  .sc-actions{position:absolute;top:6px;inset-inline-end:6px;display:flex;gap:6px;opacity:.92;transition:opacity .15s;z-index:3}
-  .subcard:hover .sc-actions{opacity:1}
-  .sc-act{width:34px;height:34px;border-radius:9px;background:rgba(11,17,25,.92);border:1px solid var(--line2);display:grid;place-items:center;font-size:15px;line-height:1;padding:0;touch-action:manipulation}
-  .sc-act:hover{background:var(--surf3);border-color:var(--accent)}
-  .sc-act.del:hover{border-color:var(--danger)}
-  .subcard .sc-icon{font-size:20px}
-  .subcard b{font-size:13px;line-height:1.25}
-  .subcard em{font-style:normal;color:var(--muted);font-size:11px;margin-top:auto}
-  .subcard .sc-bar{position:absolute;bottom:0;inset-inline-start:0;height:3px;background:var(--accent2);opacity:.7}
-  /* drawer-open reveal */
-  .drawer.animate .subcard{opacity:0;transform:translateY(14px) scale(.96);animation:cardIn .42s cubic-bezier(.22,1,.36,1) forwards}
-  .drawer.animate{animation:drawerPull .4s cubic-bezier(.22,1,.36,1)}
-  @keyframes drawerPull{from{clip-path:inset(0 0 100% 0);transform:translateY(-6px)}to{clip-path:inset(0 0 0 0);transform:translateY(0)}}
-  @keyframes cardIn{to{opacity:1;transform:translateY(0) scale(1)}}
-
-  ul.items{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:7px}
-  .item{display:flex;align-items:center;gap:9px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:9px 11px;transition:border-color .12s,background .12s}
-  .item.selected{border-color:var(--accent);background:rgba(79,140,255,.12)}
-  .it-check{width:22px;height:22px;accent-color:var(--accent);flex:none;touch-action:manipulation}
-  .it-name{flex:1;font-size:13.5px;font-weight:600;min-width:0;overflow-wrap:anywhere}
-  .it-qty{width:54px;background:var(--surf);border:1px solid var(--line2);color:var(--text);border-radius:8px;padding:5px 6px;font-size:12px;text-align:center}
-  .it-note{flex:1;min-width:56px;background:var(--surf);border:1px solid var(--line2);color:var(--text);border-radius:8px;padding:5px 8px;font-size:12px}
-
-  /* bulk-action bar (appears when items are selected) */
-  .bulk-bar{position:sticky;bottom:0;z-index:4;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-    margin:10px 0;padding:10px 12px;border-radius:13px;background:var(--surf2);border:1px solid var(--accent);
-    box-shadow:0 4px 16px rgba(0,0,0,.3);animation:pop .16s ease}
-  .bulk-bar[hidden]{display:none}
-  .bulk-count{font-weight:800;font-size:13px}
-  .bulk-acts{display:flex;gap:8px;flex-wrap:wrap;margin-inline-start:auto}
-  .muted{color:var(--muted);font-size:13px;text-align:center;padding:14px}
-  .add-item{display:flex;gap:8px;margin-top:14px;position:sticky;bottom:0;background:var(--surf);padding-top:6px}
-  .add-item input{flex:1;background:var(--bg2);border:1px solid var(--line2);color:var(--text);border-radius:12px;padding:11px 13px;font-size:13.5px}
-  .add-item input:focus{outline:none;border-color:var(--accent)}
-  .add-item button{background:var(--accent2);color:#052a1f;border-radius:12px;padding:0 18px;font-weight:800;font-size:18px}
+  /* sheet footer: add item / bulk bar */
+  .add-item{display:flex;gap:8px;align-items:center}
+  .add-item input{flex:1;min-width:0;height:42px;border:0;border-radius:12px;background:var(--card);padding:0 14px;font-size:16px;outline:none;box-shadow:inset 0 0 0 .5px var(--sep)}
+  .add-item button{width:42px;height:42px;border-radius:50%;background:var(--tint);color:#fff;display:grid;place-items:center;flex:none}
+  .add-item button svg.ic{width:20px;height:20px;stroke-width:2.6}
+  .bulk-bar{display:flex;align-items:center;gap:8px}
+  .bulk-count{font-size:15px;font-weight:600;flex:1}
+  .bulk-acts{display:flex;gap:8px}
 
   /* forms */
-  .field{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);margin-bottom:12px;font-weight:700}
-  .field input{background:var(--bg2);border:1px solid var(--line2);color:var(--text);border-radius:10px;padding:10px 12px;font-size:14px}
-  .field input:focus{outline:none;border-color:var(--accent)}
-  .field select{background:var(--bg2);border:1px solid var(--line2);color:var(--text);border-radius:10px;padding:10px 12px;font-size:14px;width:100%;appearance:none;-webkit-appearance:none}
-  .field select:focus{outline:none;border-color:var(--accent)}
-  .row{display:flex;gap:10px;align-items:flex-start}
-  .row .field{flex:1}
-  .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
-  .btn{background:var(--surf2);border:1px solid var(--line2);border-radius:11px;padding:11px 16px;font-weight:700;font-size:13.5px}
-  .btn:hover{border-color:var(--accent)}
-  .btn.go{background:var(--accent2);color:#052a1f;border-color:var(--accent2)}
-  .btn.danger{color:var(--danger);border-color:var(--danger);background:transparent}
-  .btn.grow{flex:1}
+  .form-group{background:var(--card);border-radius:12px;overflow:hidden;margin-bottom:8px}
+  .field{display:flex;align-items:center;gap:12px;padding:0 16px;min-height:48px;position:relative}
+  .field + .field::before,.row-2 + .field::before,.field + .row-2::before{content:"";position:absolute;top:0;inset-inline-start:16px;inset-inline-end:0;border-top:.5px solid var(--sep)}
+  .row-2{display:flex;position:relative}
+  .row-2 > .field{flex:1 1 0;min-width:0}
+  .row-2 > .field > span{min-width:0}
+  .row-2 > .field + .field::before{display:none}
+  .row-2 > .field + .field{border-inline-start:.5px solid var(--sep)}
+  .field > span{font-size:16px;color:var(--label);flex:none;min-width:64px}
+  .field input,.field select{flex:1;min-width:0;border:0;background:none;font-size:16px;outline:none;height:46px;text-align:start;color:var(--label2)}
+  .field input:focus{color:var(--label)}
+  .field select{appearance:none;-webkit-appearance:none;color:var(--tint)}
+  #lm-cat-new{color:var(--label)}
+  .cat-new-field:has(#lm-cat-new[hidden]){display:none}
+  .field input[type=color]{flex:none;width:34px;min-width:34px;height:34px;padding:0;border-radius:50%;overflow:hidden;margin-inline-start:auto}
+  .field input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+  .field input[type=color]::-webkit-color-swatch{border:none;border-radius:50%}
+  .field.stack{flex-wrap:wrap}
+  .form-note{font-size:13px;color:var(--label2);margin:6px 4px 14px;line-height:1.45}
+  .btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:50px;border-radius:14px;font-size:17px;font-weight:600;background:var(--card);color:var(--tint)}
+  .btn.go{background:var(--tint);color:#fff}
+  .btn.danger{color:var(--red)}
+  .btn:active{opacity:.75}
+  .btn-row{display:flex;flex-direction:column;gap:10px;margin-top:18px}
 
   /* split checklist */
-  .checklist{display:flex;flex-direction:column;gap:6px;margin:6px 0 14px;max-height:40vh;overflow:auto}
-  .chk{display:flex;align-items:center;gap:9px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13px;cursor:pointer}
-  .chk input{width:18px;height:18px;accent-color:var(--accent2)}
-  .split-note{font-size:12px;color:var(--muted);margin-bottom:8px}
+  .checklist{background:var(--card);border-radius:12px;overflow:hidden;margin:8px 0}
+  .chk{display:flex;align-items:center;gap:12px;padding:11px 16px;font-size:16px;cursor:pointer;position:relative}
+  .chk + .chk::before{content:"";position:absolute;top:0;inset-inline-start:52px;inset-inline-end:0;border-top:.5px solid var(--sep)}
+  .chk input{width:22px;height:22px;accent-color:var(--tint);flex:none;margin:0}
 
-  /* tree (move + list) */
-  .tree{display:flex;flex-direction:column;gap:3px}
-  .tree-row{text-align:start;background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:9px;
-    padding:10px 12px;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:8px;width:100%}
-  .tree-row .tr-count{margin-inline-start:auto;background:var(--surf);color:var(--muted);border-radius:99px;font-size:11px;padding:1px 8px;font-weight:800;border:1px solid var(--line)}
-  .tree-row:hover:not([disabled]){border-color:var(--accent2);background:var(--surf2)}
-  .tree-row[disabled]{opacity:.38}
-  .cat-head{display:flex;align-items:center;gap:6px;margin:14px 4px 6px}
-  .cat-head:first-child{margin-top:2px}
-  .cat-label{font-size:11px;font-weight:800;color:var(--accent2);text-transform:uppercase;letter-spacing:.6px;
-    display:flex;align-items:center;gap:8px;flex:1;background:none;border:none;cursor:pointer;text-align:start;padding:2px 0}
-  .cat-label .cat-chevron{transition:transform .15s;font-size:12px;line-height:1}
-  .cat-label.collapsed .cat-chevron{transform:rotate(-90deg)}
-  .cat-label .cat-count{margin-inline-start:auto;background:var(--surf);color:var(--muted);border-radius:99px;font-size:10px;padding:1px 8px;border:1px solid var(--line);font-weight:800}
-  .cat-edit{background:none;border:none;cursor:pointer;color:var(--muted);font-size:13px;padding:4px 6px;border-radius:6px;flex:0 0 auto}
-  .cat-edit:hover{color:var(--accent2);background:var(--surf2)}
-  .tree[hidden]{display:none}
+  /* alert + action sheet */
+  .confirm-bd{align-items:center;z-index:130;padding:24px}
+  .confirm-box{background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);
+    border-radius:16px;max-width:290px;width:100%;overflow:hidden;animation:pop .2s ease;text-align:center}
+  @keyframes pop{from{transform:scale(1.12);opacity:0}to{transform:scale(1);opacity:1}}
+  .confirm-msg{margin:0;padding:20px 18px 18px;font-size:15px;line-height:1.45;font-weight:500}
+  .confirm-actions{display:flex;border-top:.5px solid var(--sep)}
+  .confirm-btn{flex:1;height:46px;font-size:17px;color:var(--tint);touch-action:manipulation}
+  .confirm-btn + .confirm-btn{border-inline-start:.5px solid var(--sep)}
+  .confirm-btn.ok{font-weight:600}
+  .confirm-btn.ok.danger{color:var(--red)}
+  .confirm-btn:active{background:var(--fill)}
+  .as-bd{z-index:120;padding:0 8px calc(8px + var(--safe-b))}
+  .as{width:100%;max-width:440px;display:flex;flex-direction:column;gap:8px;animation:sheetUp .3s cubic-bezier(.2,.9,.25,1)}
+  .as-group{background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);border-radius:14px;overflow:hidden}
+  .as-title{font-size:13px;color:var(--label2);text-align:center;padding:13px 16px;border-bottom:.5px solid var(--sep)}
+  .as-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:56px;font-size:19px;color:var(--tint)}
+  .as-btn + .as-btn{border-top:.5px solid var(--sep)}
+  .as-btn.danger{color:var(--red)}
+  .as-btn.cancel{font-weight:600}
+  .as-btn:active{background:var(--fill)}
 
-  /* search */
-  .search-input{width:100%;background:var(--bg2);border:1px solid var(--line2);color:var(--text);border-radius:12px;padding:12px 14px;font-size:15px;margin-bottom:14px}
-  .search-input:focus{outline:none;border-color:var(--accent)}
-  .results{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:7px}
-  .result{display:flex;flex-direction:column;gap:2px;background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:10px 12px;cursor:pointer;text-align:start;color:var(--text);width:100%}
-  .result:hover{border-color:var(--accent)}
-  .result b{font-size:13.5px}
-  .result small{color:var(--muted);font-size:11.5px}
+  #test-results{padding:20px;font-family:monospace;font-size:14px;background:#fff;color:#000;position:relative;z-index:200}
 
-  table.gaps{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px}
-  table.gaps th,table.gaps td{border:1px solid var(--line2);padding:8px 10px;text-align:start}
-  table.gaps th{background:var(--surf2);color:var(--accent2)}
-  .reminders{padding-inline-start:18px;line-height:1.7;font-size:13px}
-  .info-h{font-size:15px;margin:4px 0 10px}
-
-  #test-results{padding:20px;font-family:monospace;font-size:14px}
-
-  /* ---------- Desktop enhancements ---------- */
-  @media(min-width:720px){
-    .modal-backdrop{align-items:center;padding:24px}
-    .modal{border-radius:20px;max-height:86vh;animation:dialogIn .26s cubic-bezier(.22,1,.36,1)}
-    .modal::before{display:none}
-    .modal-head{padding-top:16px}
-    @keyframes dialogIn{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
-    .brand{font-size:19px}
-  }
   @media(max-width:519px){
-    .icon-btn .ib-label{display:none}
-    .icon-btn{padding:9px 11px}
-    .brand small{display:none}
     .dot-label{display:none}
-    .dot-icon{width:40px;height:40px;font-size:19px}
-    .dot::after{width:40px;height:40px}
+    .dot-icon{width:36px;height:36px;font-size:17px;border-width:2px}
+    .dot-badge{min-width:18px;height:18px;font-size:10.5px;top:-4px;inset-inline-start:-4px}
+  }
+  @media(min-width:720px){
+    .modal-backdrop:not(.as-bd):not(.confirm-bd){align-items:center;padding:24px}
+    .modal{border-radius:16px;max-height:86vh}
+    .modal.tall{height:86vh}
+    .modal::before{display:none}
+    .modal-head{padding-top:14px}
   }
 </style>
 </head>
@@ -323,9 +389,9 @@ function categoryFieldHtml(current){
   const cats=categoryList();
   if(!cats.includes(cur)) cats.unshift(cur);
   const opts=cats.map(c=>`<option value="${esc(c)}"${c===cur?' selected':''}>${esc(c)}</option>`).join('');
-  return `<div class="field"><span>קטגוריה</span>`+
-    `<select id="lm-cat-sel">${opts}<option value="__new__">➕ קטגוריה חדשה…</option></select>`+
-    `<input id="lm-cat-new" placeholder="שם קטגוריה חדשה" hidden></div>`;
+  return `<label class="field"><span>קטגוריה</span>`+
+    `<select id="lm-cat-sel">${opts}<option value="__new__">＋ קטגוריה חדשה…</option></select></label>`+
+    `<label class="field cat-new-field"><span>חדשה</span><input id="lm-cat-new" placeholder="שם הקטגוריה" hidden></label>`;
 }
 function wireCategoryField(root){
   const sel=root.querySelector('#lm-cat-sel'), nw=root.querySelector('#lm-cat-new');
@@ -490,6 +556,7 @@ const Store = {
     try{ const raw=localStorage.getItem(STORAGE_KEY); this.state = raw ? JSON.parse(raw) : deepClone(SEED); }
     catch(e){ this.state = deepClone(SEED); }
     if(!this.state || this.state.version!==1) this.state = deepClone(SEED);
+    if(migrateCarLayout(this.state)) this.save();   // one-time: pins → Forester SK drawing
   },
   async init(){
     this.load();
@@ -502,7 +569,7 @@ const Store = {
   },
   mutate(fn){ fn(this.state); this.save(); Backup.noteEdit(); this._emit(); },
   reset(seed){ this.state = deepClone(seed); this.save(); this._emit(); },
-  replaceFromImport(obj){ delete obj._rev; this.reset(obj); },
+  replaceFromImport(obj){ delete obj._rev; migrateCarLayout(obj); this.reset(obj); },
   subscribe(fn){ this._subs.push(fn); },
   _emit(){ this._subs.forEach(f=>f(this.state)); }
 };
@@ -520,206 +587,146 @@ const Backup = {
 };
 
 /* =========================================================================
-   5. App shell: topbar, stats, car map
+   5. App shell: title band, tab bar, panels, car map
    ========================================================================= */
-const App = { editMode:false };
+const App = { editMode:false, tab:'map' };
 let mapZoom = 1, mapTx = 0, mapTy = 0;   // car-map zoom & pan
-let viewLoc = null;       // currently open location-view <div class="modal">, or null
-let viewCurrentId = null; // location id shown inside the open view
+let viewLoc = null;       // currently open location sheet <div class="modal">, or null
+let viewCurrentId = null; // location id shown inside the open sheet
 let viewAnimatedFor = null;
 let viewSelected = new Set();  // transient item ids selected for bulk actions (not persisted)
-let listModal = null;     // open list <div class="modal">, or null
+let viewSelecting = false;     // multi-select mode in the location sheet
+let viewOpenItem = null;       // item expanded for inline editing
+let listModal = null;     // element the location list renders into (the list tab), or null
 const listCollapsed = new Set();   // category names collapsed in the list view
+let searchQuery = '';
+
+/* ---------- Icons (inline SVG, stroke = currentColor) ---------- */
+const ICONS = {
+  car:'<path d="M3.5 16.5V12l2.1-5.3A2 2 0 0 1 7.5 5.5h9a2 2 0 0 1 1.9 1.2l2.1 5.3v4.5z"/><path d="M3.5 12h17M6 16.5v2M18 16.5v2"/><circle cx="7.5" cy="14.3" r=".6" fill="currentColor"/><circle cx="16.5" cy="14.3" r=".6" fill="currentColor"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.1" fill="currentColor" stroke="none"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  more:'<circle cx="12" cy="12" r="9"/><circle cx="8" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.1" fill="currentColor" stroke="none"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  minus:'<path d="M5 12h14"/>',
+  x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  dots:'<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
+  chev:'<path d="m9 6 6 6-6 6"/>',
+  down:'<path d="m6 9 6 6 6-6"/>',
+  reset:'<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/>',
+  cloud:'<path d="M7 18.5h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 10 4.25 4.25 0 0 0 7 18.5z"/><path d="M12 11.5v5M9.8 13.7 12 11.5l2.2 2.2"/>',
+  restore:'<path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 19.5h14"/>',
+  move:'<path d="M19 12H5M9 8l-4 4 4 4"/>',
+  trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>'
+};
+function ic(name, cls){ return `<svg class="ic${cls?' '+cls:''}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`; }
+
+const TABS = [
+  {id:'map',    label:'רכב',     icon:'car',    title:'מלאי הרכב'},
+  {id:'list',   label:'מיקומים', icon:'list',   title:'מיקומים'},
+  {id:'search', label:'חיפוש',   icon:'search', title:'חיפוש'},
+  {id:'more',   label:'עוד',     icon:'more',   title:'עוד'}
+];
 
 function renderApp(){
   const app=document.getElementById('app');
+  const tab=TABS.find(t=>t.id===App.tab)||TABS[0];
+  let actions='';
+  if(App.tab==='map'){
+    actions=(App.editMode?`<button class="nav-btn round" id="btn-add-loc" aria-label="מיקום חדש">${ic('plus')}</button>`:'')+
+      `<button class="nav-btn ${App.editMode?'on':''}" id="btn-edit">${App.editMode?'סיום':'עריכה'}</button>`;
+  } else if(App.tab==='list'){
+    actions=`<button class="nav-btn round" id="btn-add-loc" aria-label="מיקום חדש">${ic('plus')}</button>`;
+  }
   app.innerHTML = `
-    <header class="topbar">
-      <div class="brand">🚙 <span>מלאי הרכב <small>Subaru Forester</small></span>
-        <span id="save-status" class="save-status" hidden></span></div>
-      <div class="toolbar">
-        <button class="icon-btn" id="btn-search"><span class="ib-emoji">🔍</span><span class="ib-label">חיפוש</span></button>
-        <button class="icon-btn" id="btn-list"><span class="ib-emoji">📋</span><span class="ib-label">רשימה</span></button>
-        <button class="icon-btn ${App.editMode?'active':''}" id="btn-edit"><span class="ib-emoji">✏️</span><span class="ib-label">עריכה</span></button>
-        ${App.editMode?`<button class="icon-btn primary" id="btn-add-loc"><span class="ib-emoji">➕</span><span class="ib-label">מיקום</span></button>`:''}
-        <button class="icon-btn" id="btn-info"><span class="ib-emoji">ℹ️</span><span class="ib-label">מידע</span></button>
-        <button class="icon-btn" id="btn-export"><span class="ib-emoji">☁️</span><span class="ib-label">גיבוי</span></button>
-        <button class="icon-btn" id="btn-import"><span class="ib-emoji">⬆️</span><span class="ib-label">שחזור</span></button>
-        <input id="file-import" type="file" accept="application/json" hidden>
+    <header class="nav">
+      <div class="nav-row">
+        <div class="nav-title"><h1>${tab.title}</h1><p class="nav-sub" id="stats"></p></div>
+        <span id="save-status" class="save-status" hidden></span>
+        <div class="nav-actions">${actions}</div>
       </div>
+      <div id="backup-banner"></div>
     </header>
-    <div class="statbar" id="stats"></div>
-    <main class="stage">
-      <div class="map-viewport" id="viewport"><div id="car-map"></div></div>
-      <div class="zoom-ctl">
-        <button id="z-in" title="הגדל">＋</button>
-        <div class="z-level" id="z-level">100%</div>
-        <button id="z-out" title="הקטן">－</button>
-        <button id="z-reset" title="איפוס תצוגה">⟲</button>
-      </div>
-      <div class="hint">${App.editMode?'מצב עריכה: גררו נקודות • ✎ לעריכה':'לחצו על נקודה • גללו/צבטו לזום • גררו את הרקע להזזה'}</div>
-    </main>`;
-  renderStats(); renderCarMap(); wireToolbar(); wireMap();
+    <main class="content">${panelHtml()}</main>
+    <nav class="tabbar">${TABS.map(t=>`<button class="tab ${t.id===App.tab?'on':''}" data-tab="${t.id}">${ic(t.icon)}<span>${t.label}</span></button>`).join('')}</nav>
+    <input id="file-import" type="file" accept="application/json,.json" hidden>`;
+  listModal = App.tab==='list' ? document.getElementById('list-panel') : null;
+  wireToolbar();
+  if(App.tab==='map'){ renderCarMap(); wireMap(); }
+  else if(App.tab==='list') renderListBody();
+  else if(App.tab==='search') renderSearch();
+  renderStats();   // also renders the "more" panel when it is showing
 }
 
-function renderStats(){
+function panelHtml(){
+  if(App.tab==='map') return `<section class="panel map-panel">
+      ${App.editMode?`<div class="edit-hint">✋ <span><b>מצב עריכה</b> · גררו נקודה כדי למקם אותה, ✎ לעריכת המיקום</span></div>`:''}
+      <div class="map-viewport" id="viewport"><div id="car-map"></div></div>
+      <div class="zoom-ctl">
+        <button id="z-in" aria-label="הגדל">${ic('plus')}</button>
+        <div class="z-level" id="z-level">100%</div>
+        <button id="z-out" aria-label="הקטן">${ic('minus')}</button>
+        <button id="z-reset" aria-label="איפוס תצוגה">${ic('reset')}</button>
+      </div>
+    </section>`;
+  if(App.tab==='list')   return `<section class="panel scroll" id="list-panel"></section>`;
+  if(App.tab==='search') return `<section class="panel scroll" id="search-panel"></section>`;
+  return `<section class="panel scroll" id="more-panel"></section>`;
+}
+
+function switchTab(id){
+  if(id===App.tab){ if(id==='search') document.getElementById('sq')?.focus(); return; }
+  App.tab=id; if(id!=='map') App.editMode=false;
+  renderApp();
+  if(id==='search') document.getElementById('sq')?.focus();   // still inside the tap → iOS shows the keyboard
+}
+
+function plural(n, one, many){ return n===1 ? `${one} אחד` : `${n} ${many}`; }
+function inventoryCounts(){
   let items=0, locs=0;
   walk(Store.state.locations, (l)=>{ locs++; items+=(l.items||[]).length; });
-  const el=document.getElementById('stats'); if(!el) return;
-  el.innerHTML =
-    `<span class="chip">📦 <b>${items}</b> פריטים</span>
-     <span class="chip">📍 <b>${locs}</b> מיקומים</span>
-     ${backupChip()}`;
-  const bc=document.getElementById('backup-chip');
-  if(bc) bc.addEventListener('click', exportJson);
+  return {items, locs};
+}
+function renderStats(){
+  const {items, locs}=inventoryCounts();
+  const el=document.getElementById('stats');
+  if(el){
+    el.textContent = App.tab==='map'    ? `${plural(items,'פריט','פריטים')} · ${plural(locs,'מיקום','מיקומים')}`
+                   : App.tab==='list'   ? `${Store.state.locations.length} מיקומים ראשיים · ${items} פריטים`
+                   : App.tab==='search' ? `בכל ${items} הפריטים ברכב`
+                   : `גיבוי, פערים ותזכורות`;
+  }
+  const bb=document.getElementById('backup-banner');
+  if(bb){
+    bb.innerHTML = (Backup.isStale() && (App.tab==='map'||App.tab==='list')) ? backupChip() : '';
+    const bc=document.getElementById('backup-chip');
+    if(bc) bc.addEventListener('click', exportJson);
+  }
+  const moreTab=document.querySelector('[data-tab="more"]');
+  if(moreTab){
+    const has=!!moreTab.querySelector('.tab-dot');
+    if(Backup.isStale() && !has) moreTab.insertAdjacentHTML('beforeend','<i class="tab-dot"></i>');
+    if(!Backup.isStale() && has) moreTab.querySelector('.tab-dot').remove();
+  }
+  if(App.tab==='more') renderMore();
+}
+function backupWhen(){
+  const d=Backup.daysSince();
+  return d===null ? 'עדיין לא גובה' : d===0 ? 'גובה היום' : d===1 ? 'גובה אתמול' : `גובה לפני ${d} ימים`;
 }
 function backupChip(){
   const d=Backup.daysSince(), edits=Backup.get().edits||0;
-  const when = d===null ? 'טרם גובה' : d===0 ? 'גובה היום' : d===1 ? 'גובה אתמול' : `גובה לפני ${d} ימים`;
-  const stale = Backup.isStale();
-  const tip = `גיבוי ל-iCloud${edits?` · ${edits} שינויים מאז הגיבוי האחרון`:''}`;
-  return `<button type="button" id="backup-chip" class="chip${stale?' warn':''}" title="${tip}">${stale?'⚠️':'☁️'} ${when}</button>`;
-}
-
-function carSvg(){
-  // Proportions matched to a real top-down car photo (reference): elongated
-  // ~2.1:1 footprint, smooth rounded silhouette, wheels flush with the body.
-  // Vertical zones are kept aligned to the saved pin positions (normalized y):
-  // roof ~0.16, front seats ~0.30, rear bench ~0.58, cargo floor ~0.72–0.86.
-  return `<svg viewBox="0 0 360 760" class="car-svg" preserveAspectRatio="xMidYMid meet" aria-label="מבט על של הרכב – סובארו פורסטר">
-    <defs>
-      <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#5b7b98"/><stop offset=".5" stop-color="#3f5a74"/><stop offset="1" stop-color="#2b4157"/>
-      </linearGradient>
-      <linearGradient id="gloss" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#ffffff" stop-opacity=".22"/><stop offset=".45" stop-color="#ffffff" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".10"/>
-      </linearGradient>
-      <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe8fb"/><stop offset="1" stop-color="#7fb0d6"/></linearGradient>
-      <linearGradient id="seat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8c6a8"/><stop offset="1" stop-color="#ac9271"/></linearGradient>
-      <linearGradient id="cargo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#324656"/><stop offset="1" stop-color="#243542"/></linearGradient>
-      <radialGradient id="tire" cx=".5" cy=".5" r=".7"><stop offset="0" stop-color="#1c2831"/><stop offset="1" stop-color="#0c1319"/></radialGradient>
-      <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="11"/></filter>
-    </defs>
-
-    <!-- ground shadow -->
-    <ellipse cx="182" cy="400" rx="150" ry="356" fill="#000000" opacity=".36" filter="url(#soft)"/>
-
-    <!-- wheels: subtle, flush with the body (no chunky flares) -->
-    <g fill="url(#tire)">
-      <rect x="36" y="150" width="20" height="66" rx="9"/>
-      <rect x="304" y="150" width="20" height="66" rx="9"/>
-      <rect x="36" y="512" width="20" height="66" rx="9"/>
-      <rect x="304" y="512" width="20" height="66" rx="9"/>
-    </g>
-
-    <!-- side mirrors -->
-    <path d="M50 214 L34 206 Q27 208 29 217 L31 231 Q33 238 42 235 L50 228 Z" fill="#2b4157" stroke="#8fb0cc" stroke-width="1.5"/>
-    <path d="M310 214 L326 206 Q333 208 331 217 L329 231 Q327 238 318 235 L310 228 Z" fill="#2b4157" stroke="#8fb0cc" stroke-width="1.5"/>
-
-    <!-- body shell + glossy sheen -->
-    <rect x="45" y="45" width="270" height="665" rx="76" fill="url(#body)" stroke="#8fb0cc" stroke-width="2.5"/>
-    <rect x="45" y="45" width="270" height="665" rx="76" fill="url(#gloss)"/>
-    <rect x="53" y="53" width="254" height="649" rx="68" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="1.5"/>
-
-    <!-- front: bumper accent, headlights, grille, emblem, hood lines -->
-    <rect x="140" y="48" width="80" height="13" rx="6" fill="#93a2b0"/>
-    <rect x="72" y="60" width="46" height="19" rx="9" fill="#eef5fb"/>
-    <rect x="242" y="60" width="46" height="19" rx="9" fill="#eef5fb"/>
-    <rect x="72" y="60" width="46" height="19" rx="9" fill="#bcd6ec" opacity=".5"/>
-    <rect x="242" y="60" width="46" height="19" rx="9" fill="#bcd6ec" opacity=".5"/>
-    <rect x="150" y="66" width="60" height="16" rx="7" fill="#141c24"/>
-    <line x1="166" y1="68" x2="166" y2="80" stroke="#33475c" stroke-width="2"/>
-    <line x1="180" y1="68" x2="180" y2="80" stroke="#33475c" stroke-width="2"/>
-    <line x1="194" y1="68" x2="194" y2="80" stroke="#33475c" stroke-width="2"/>
-    <ellipse cx="180" cy="100" rx="11" ry="7" fill="#141c24" stroke="#9fb6cd" stroke-width="1.5"/>
-    <path d="M132 110 Q142 135 132 150" fill="none" stroke="#25384a" stroke-width="2.5"/>
-    <path d="M228 110 Q218 135 228 150" fill="none" stroke="#25384a" stroke-width="2.5"/>
-
-    <!-- windshield -->
-    <path d="M78 152 Q180 140 282 152 L272 202 Q180 210 88 202 Z" fill="url(#glass)" opacity=".62" stroke="#a7cae6" stroke-width="1.5"/>
-
-    <!-- roof net (רשת תקרה) -->
-    <rect x="112" y="108" width="136" height="30" rx="9" fill="#e9f0d2" stroke="#9fb6cd" stroke-width="1"/>
-    <line x1="146" y1="110" x2="146" y2="136" stroke="#b9c69a" stroke-width="1.4"/>
-    <line x1="180" y1="110" x2="180" y2="136" stroke="#b9c69a" stroke-width="1.4"/>
-    <line x1="214" y1="110" x2="214" y2="136" stroke="#b9c69a" stroke-width="1.4"/>
-
-    <!-- side glass: front door + rear door + small cargo quarter window (both sides) -->
-    <g fill="url(#glass)" opacity=".45">
-      <rect x="59" y="222" width="14" height="128" rx="7"/>
-      <rect x="59" y="360" width="14" height="140" rx="7"/>
-      <rect x="59" y="566" width="14" height="70" rx="7"/>
-      <rect x="287" y="222" width="14" height="128" rx="7"/>
-      <rect x="287" y="360" width="14" height="140" rx="7"/>
-      <rect x="287" y="566" width="14" height="70" rx="7"/>
-    </g>
-
-    <!-- dashboard strip (dark, below the windshield) -->
-    <rect x="72" y="190" width="216" height="22" rx="11" fill="#1c2a36" opacity=".9"/>
-
-    <!-- front seats (set back; headrest at the REAR/bottom edge) -->
-    <g stroke="#8a7454" stroke-width="1.5">
-      <!-- driver (left) -->
-      <rect x="80" y="238" width="78" height="104" rx="24" fill="url(#seat)"/>
-      <rect x="96" y="246" width="46" height="78" rx="16" fill="#d8c6a8"/>
-      <line x1="96" y1="272" x2="142" y2="272" stroke="#a88f6b" stroke-width="1.2"/>
-      <line x1="96" y1="298" x2="142" y2="298" stroke="#a88f6b" stroke-width="1.2"/>
-      <rect x="99" y="332" width="40" height="20" rx="10" fill="url(#seat)"/>
-      <!-- passenger (right) -->
-      <rect x="202" y="238" width="78" height="104" rx="24" fill="url(#seat)"/>
-      <rect x="218" y="246" width="46" height="78" rx="16" fill="#d8c6a8"/>
-      <line x1="218" y1="272" x2="264" y2="272" stroke="#a88f6b" stroke-width="1.2"/>
-      <line x1="218" y1="298" x2="264" y2="298" stroke="#a88f6b" stroke-width="1.2"/>
-      <rect x="221" y="332" width="40" height="20" rx="10" fill="url(#seat)"/>
-    </g>
-
-    <!-- center console + armrest between the front seats -->
-    <rect x="160" y="242" width="42" height="100" rx="14" fill="#26333f" stroke="#41566a" stroke-width="1.2"/>
-    <circle cx="181" cy="260" r="6" fill="#1a2530"/>
-    <circle cx="181" cy="276" r="6" fill="#1a2530"/>
-    <rect x="167" y="292" width="28" height="50" rx="12" fill="#1b2732" stroke="#3a4c5d" stroke-width="1"/>
-
-    <!-- steering wheel in front of the driver (left) -->
-    <circle cx="119" cy="198" r="20" fill="none" stroke="#0e1620" stroke-width="7"/>
-    <line x1="119" y1="198" x2="102" y2="207" stroke="#0e1620" stroke-width="4.5" stroke-linecap="round"/>
-    <line x1="119" y1="198" x2="136" y2="207" stroke="#0e1620" stroke-width="4.5" stroke-linecap="round"/>
-    <line x1="119" y1="198" x2="119" y2="179" stroke="#0e1620" stroke-width="4.5" stroke-linecap="round"/>
-    <circle cx="119" cy="198" r="7.5" fill="#1a2632" stroke="#0e1620" stroke-width="1.5"/>
-
-    <!-- rear bench (enlarged & set back; headrests at the REAR/bottom edge) -->
-    <g stroke="#8a7454" stroke-width="1.5">
-      <rect x="82" y="432" width="196" height="118" rx="22" fill="url(#seat)"/>
-      <rect x="90" y="440" width="56" height="92" rx="12" fill="#d8c6a8"/>
-      <rect x="152" y="440" width="56" height="92" rx="12" fill="#d8c6a8"/>
-      <rect x="214" y="440" width="56" height="92" rx="12" fill="#d8c6a8"/>
-      <rect x="100" y="540" width="40" height="18" rx="9" fill="url(#seat)"/>
-      <rect x="160" y="540" width="40" height="18" rx="9" fill="url(#seat)"/>
-      <rect x="220" y="540" width="40" height="18" rx="9" fill="url(#seat)"/>
-    </g>
-
-    <!-- glass canopy sheen + panoramic sunroof over the front cabin -->
-    <rect x="62" y="206" width="236" height="356" rx="48" fill="url(#glass)" opacity=".12"/>
-    <rect x="110" y="226" width="140" height="196" rx="28" fill="url(#glass)" opacity=".16" stroke="#bcdcf2" stroke-width="1.4"/>
-    <line x1="110" y1="324" x2="250" y2="324" stroke="#bcdcf2" stroke-width="1.4" opacity=".6"/>
-
-    <!-- cargo floor + drawers (תא מטען / מגירת תא מטען) -->
-    <rect x="78" y="566" width="204" height="100" rx="22" fill="url(#cargo)" stroke="#43596b" stroke-width="1.5"/>
-    <line x1="78" y1="592" x2="282" y2="592" stroke="#43596b" stroke-width="1.2" opacity=".6"/>
-    <line x1="78" y1="618" x2="282" y2="618" stroke="#43596b" stroke-width="1.2" opacity=".6"/>
-    <line x1="78" y1="644" x2="282" y2="644" stroke="#43596b" stroke-width="1.2" opacity=".6"/>
-    <line x1="180" y1="568" x2="180" y2="664" stroke="#43596b" stroke-width="1.2" opacity=".5"/>
-
-    <!-- rear window (single back glass, proportional) -->
-    <path d="M100 672 Q180 666 260 672 L252 700 Q180 706 108 700 Z" fill="url(#glass)" opacity=".55" stroke="#a7cae6" stroke-width="1.5"/>
-  </svg>`;
+  const why = d===null ? 'עדיין לא שמרת עותק ב-iCloud' : `הגיבוי האחרון לפני ${d} ימים${edits?` · ${edits} שינויים מאז`:''}`;
+  return `<button type="button" id="backup-chip" class="banner">${ic('cloud')}<span><b>כדאי לגבות</b><br>${why}</span><span class="cta">גבה</span></button>`;
 }
 
 function renderCarMap(){
   const box=document.getElementById('car-map'); if(!box) return;
+  const selTop = viewLoc && viewCurrentId ? getPath(Store.state.locations,viewCurrentId)[0]?.id : null;
   const dots=Store.state.locations.map(l=>{
     const n=countItems(l);
-    const cls=['dot', (viewCurrentId===l.id||viewLoc&&getPath(Store.state.locations,viewCurrentId)[0]?.id===l.id)?'sel':''].join(' ').trim();
-    return `<button class="${cls}" data-id="${l.id}" style="left:${l.x*100}%;top:${l.y*100}%;${l.color?`--dot:${l.color}`:''}">
+    const cls=['dot', l.id===selTop?'sel':''].join(' ').trim();
+    return `<button class="${cls}" data-id="${l.id}" style="left:${l.x*100}%;top:${l.y*100}%;${l.color?`--dot:${l.color}`:''}" aria-label="${esc(l.name)}">
       <span class="dot-icon">${l.icon||'📍'}</span><span class="dot-badge">${n}</span><span class="dot-label">${esc(l.name)}</span>
     </button>`;
   }).join('');
@@ -734,6 +741,181 @@ function renderCarMap(){
     }
   });
 }
+
+function carSvg(){
+  // Subaru Forester SK (2019+), top-down "X-ray" view, front at the top.
+  // To scale: body 272×708 viewBox units ≈ 1.815 m × 4.625 m (0.153 units/mm).
+  // Zones (normalized y, used by CAR_LAYOUT): dashboard ≈.39, front seats ≈.45–.56,
+  // rear bench ≈.62–.75, cargo floor ≈.76–.90, tailgate ≈.91–.97.
+  return `<svg viewBox="0 0 360 760" class="car-svg" preserveAspectRatio="xMidYMid meet" aria-label="מבט על של הרכב – סובארו פורסטר SK">
+    <defs>
+      <linearGradient id="sk-paint" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#3c4b5b"/><stop offset=".18" stop-color="#5d7186"/><stop offset=".5" stop-color="#6b8097"/>
+        <stop offset=".82" stop-color="#5d7186"/><stop offset="1" stop-color="#3c4b5b"/>
+      </linearGradient>
+      <linearGradient id="sk-hood" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffffff" stop-opacity=".16"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="sk-glass" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#a9c9e2"/><stop offset="1" stop-color="#55779a"/>
+      </linearGradient>
+      <linearGradient id="sk-seat" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#4a525c"/><stop offset="1" stop-color="#363d46"/>
+      </linearGradient>
+      <linearGradient id="sk-floor" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#232930"/><stop offset="1" stop-color="#1b2026"/>
+      </linearGradient>
+      <filter id="sk-soft" x="-30%" y="-20%" width="160%" height="140%"><feGaussianBlur stdDeviation="10"/></filter>
+      <pattern id="sk-net" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <path d="M0 0H14M0 0V14" stroke="#cfe3ff" stroke-width="1.1" opacity=".55"/>
+      </pattern>
+    </defs>
+
+    <!-- ground shadow -->
+    <rect x="46" y="40" width="268" height="700" rx="70" fill="#000" opacity=".32" filter="url(#sk-soft)"/>
+
+    <!-- tyres peeking out + black wheel-arch cladding (front axle y≈174, rear y≈580) -->
+    <g fill="#14191e">
+      <rect x="34" y="140" width="16" height="70" rx="6"/><rect x="310" y="140" width="16" height="70" rx="6"/>
+      <rect x="34" y="546" width="16" height="70" rx="6"/><rect x="310" y="546" width="16" height="70" rx="6"/>
+    </g>
+    <g fill="#262d34" stroke="#3a444e" stroke-width="1">
+      <path d="M50 122 Q38 128 38 150 L38 202 Q38 226 50 230 Z"/><path d="M310 122 Q322 128 322 150 L322 202 Q322 226 310 230 Z"/>
+      <path d="M48 528 Q36 534 36 556 L36 608 Q36 632 48 636 Z"/><path d="M312 528 Q324 534 324 556 L324 608 Q324 632 312 636 Z"/>
+    </g>
+
+    <!-- side mirrors at the A-pillar -->
+    <path d="M50 282 L24 290 Q18 293 20 300 L23 312 Q25 317 32 315 L50 308 Z" fill="#2a323a" stroke="#8ea4b8" stroke-width="1.2"/>
+    <path d="M310 282 L336 290 Q342 293 340 300 L337 312 Q335 317 328 315 L310 308 Z" fill="#2a323a" stroke="#8ea4b8" stroke-width="1.2"/>
+
+    <!-- body shell -->
+    <path d="M180 26 C250 26 300 33 308 68 L314 150 L316 600 L314 702 C312 727 292 734 252 734 L108 734 C68 734 48 727 46 702 L44 600 L46 150 L52 68 C60 33 110 26 180 26 Z"
+          fill="url(#sk-paint)" stroke="#a3b6c8" stroke-width="1.6"/>
+
+    <!-- front: bumper, grille, headlights, hood -->
+    <path d="M112 30 Q180 22 248 30 L242 44 Q180 38 118 44 Z" fill="#1b2127"/>
+    <path d="M140 36 Q180 32 220 36 L216 46 Q180 43 144 46 Z" fill="#0f1317" stroke="#55626f" stroke-width=".8"/>
+    <ellipse cx="180" cy="52" rx="10" ry="5.5" fill="#1b2127" stroke="#b9c6d2" stroke-width="1.1"/>
+    <path d="M60 74 Q66 46 112 40 L116 50 Q82 56 72 80 Z" fill="#e8f1f8" stroke="#8fa3b5" stroke-width=".8"/>
+    <path d="M300 74 Q294 46 248 40 L244 50 Q278 56 288 80 Z" fill="#e8f1f8" stroke="#8fa3b5" stroke-width=".8"/>
+    <path d="M66 70 Q74 52 104 46" fill="none" stroke="#ffb547" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <path d="M294 70 Q286 52 256 46" fill="none" stroke="#ffb547" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+    <path d="M62 60 L298 60 L300 206 L60 206 Z" fill="url(#sk-hood)" opacity=".9"/>
+    <path d="M122 64 Q128 130 126 200" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="1.6"/>
+    <path d="M238 64 Q232 130 234 200" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="1.6"/>
+    <rect x="160" y="150" width="40" height="7" rx="3.5" fill="#1b2127" opacity=".75"/>
+
+    <!-- windshield -->
+    <path d="M70 212 Q180 196 290 212 L280 290 Q180 280 80 290 Z" fill="url(#sk-glass)" stroke="#b7d2e8" stroke-width="1.3" opacity=".85"/>
+
+    <!-- cabin floor seen through the (removed) roof -->
+    <rect x="62" y="288" width="236" height="402" rx="22" fill="url(#sk-floor)"/>
+
+    <!-- side windows: front door / rear door / cargo quarter -->
+    <g fill="url(#sk-glass)" opacity=".7">
+      <rect x="50" y="300" width="10" height="118" rx="5"/><rect x="50" y="426" width="10" height="122" rx="5"/><rect x="50" y="562" width="10" height="100" rx="5"/>
+      <rect x="300" y="300" width="10" height="118" rx="5"/><rect x="300" y="426" width="10" height="122" rx="5"/><rect x="300" y="562" width="10" height="100" rx="5"/>
+    </g>
+
+    <!-- dashboard, steering wheel, centre screen -->
+    <path d="M66 292 Q180 278 294 292 L294 314 Q180 304 66 314 Z" fill="#14181d" stroke="#3b4550" stroke-width="1"/>
+    <rect x="166" y="290" width="28" height="16" rx="3" fill="#0b0e11" stroke="#4f8fd6" stroke-width="1"/>
+    <circle cx="120" cy="326" r="19" fill="none" stroke="#0c0f12" stroke-width="6"/>
+    <path d="M101 330 L139 330 M120 330 L120 345" stroke="#0c0f12" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="120" cy="330" r="6" fill="#20262d"/>
+
+    <!-- front seats (cushion → backrest → headrest, occupants face up) -->
+    <g stroke="#262c33" stroke-width="1.2">
+      <rect x="86"  y="346" width="70" height="54" rx="14" fill="url(#sk-seat)"/>
+      <rect x="82"  y="398" width="78" height="30" rx="12" fill="#3f4750"/>
+      <rect x="104" y="426" width="34" height="11" rx="5.5" fill="#4a525c"/>
+      <rect x="204" y="346" width="70" height="54" rx="14" fill="url(#sk-seat)"/>
+      <rect x="200" y="398" width="78" height="30" rx="12" fill="#3f4750"/>
+      <rect x="222" y="426" width="34" height="11" rx="5.5" fill="#4a525c"/>
+    </g>
+    <g stroke="#5a636e" stroke-width="1" opacity=".6">
+      <path d="M100 362H142M100 378H142M218 362H260M218 378H260"/>
+    </g>
+
+    <!-- centre console: shifter + armrest -->
+    <rect x="164" y="314" width="32" height="112" rx="10" fill="#1d2227" stroke="#353e48" stroke-width="1"/>
+    <circle cx="180" cy="338" r="6" fill="#0d1013" stroke="#4a545e" stroke-width="1"/>
+    <rect x="168" y="372" width="24" height="50" rx="9" fill="#2b3239"/>
+
+    <!-- rear bench 60/40 with three headrests -->
+    <g stroke="#262c33" stroke-width="1.2">
+      <rect x="80"  y="472" width="200" height="56" rx="14" fill="url(#sk-seat)"/>
+      <rect x="76"  y="526" width="208" height="34" rx="12" fill="#3f4750"/>
+      <rect x="98"  y="558" width="34" height="11" rx="5.5" fill="#4a525c"/>
+      <rect x="163" y="558" width="34" height="11" rx="5.5" fill="#4a525c"/>
+      <rect x="228" y="558" width="34" height="11" rx="5.5" fill="#4a525c"/>
+    </g>
+    <path d="M198 474 V558" stroke="#262c33" stroke-width="1.6"/>
+    <g stroke="#5a636e" stroke-width="1" opacity=".6"><path d="M94 490H186M94 508H186M212 490H266M212 508H266"/></g>
+
+    <!-- ceiling cargo net (on the headliner, between the seat rows) -->
+    <rect x="98" y="398" width="164" height="112" rx="12" fill="url(#sk-net)" stroke="#cfe3ff" stroke-opacity=".7" stroke-width="1.4" stroke-dasharray="5 4"/>
+
+    <!-- cargo area: mat, side pockets, drawer platform, spare-wheel well below -->
+    <rect x="72" y="576" width="216" height="110" rx="10" fill="#15191d" stroke="#323b44" stroke-width="1"/>
+    <rect x="66" y="590" width="20" height="46" rx="6" fill="#2a3138" stroke="#46515c" stroke-width="1"/>
+    <rect x="274" y="590" width="20" height="46" rx="6" fill="#2a3138" stroke="#46515c" stroke-width="1"/>
+    <rect x="92" y="630" width="176" height="54" rx="7" fill="#3b2f25" stroke="#6b5642" stroke-width="1.2"/>
+    <path d="M150.7 632 V682 M209.3 632 V682 M94 648 H266 M94 666 H266" stroke="#6b5642" stroke-width="1"/>
+    <circle cx="222" cy="657" r="24" fill="none" stroke="#9fb1c2" stroke-width="1.3" stroke-dasharray="4 4" opacity=".7"/>
+    <circle cx="222" cy="657" r="10" fill="none" stroke="#9fb1c2" stroke-width="1.1" stroke-dasharray="3 3" opacity=".6"/>
+
+    <!-- roof rails (SK signature) -->
+    <g fill="#1a1f24" stroke="#5c6b79" stroke-width="1">
+      <rect x="58" y="304" width="7" height="356" rx="3.5"/><rect x="295" y="304" width="7" height="356" rx="3.5"/>
+    </g>
+    <g fill="#5c6b79"><rect x="57" y="300" width="9" height="10" rx="3"/><rect x="57" y="652" width="9" height="12" rx="3"/>
+      <rect x="294" y="300" width="9" height="10" rx="3"/><rect x="294" y="652" width="9" height="12" rx="3"/></g>
+
+    <!-- roof spoiler, rear glass, tailgate, C-shaped tail lights -->
+    <path d="M84 686 Q180 680 276 686 L274 694 Q180 689 86 694 Z" fill="#1a1f24"/>
+    <path d="M90 696 Q180 690 270 696 L262 716 Q180 711 98 716 Z" fill="url(#sk-glass)" stroke="#b7d2e8" stroke-width="1.1" opacity=".85"/>
+    <path d="M52 690 Q54 724 92 728 L96 720 Q64 716 62 690 Z" fill="#d7263d" stroke="#ff8a95" stroke-width=".8"/>
+    <path d="M308 690 Q306 724 268 728 L264 720 Q296 716 298 690 Z" fill="#d7263d" stroke="#ff8a95" stroke-width=".8"/>
+    <path d="M112 726 Q180 731 248 726" fill="none" stroke="#1a1f24" stroke-width="5" stroke-linecap="round"/>
+  </svg>`;
+}
+
+// Pin positions that match the drawing above, keyed by location name.
+// Applied once to existing data (see migrateCarLayout); dragging in edit mode still works.
+const CAR_LAYOUT_VERSION = 'forester-sk-2';
+const CAR_LAYOUT = {
+  'פנים הרכב - תפזורת':      {x:.50, y:.395},
+  'מושב נהג':                {x:.335,y:.495},
+  'מושב נוסע':               {x:.665,y:.495},
+  'רשת תקרה':                {x:.50, y:.595},
+  'תיק היגיינה':             {x:.67, y:.665},
+  'תא מטען (מרכזי)':         {x:.50, y:.79},
+  'תאי צד בתא מטען':         {x:.20, y:.79},
+  'חלונות תא מטען':          {x:.80, y:.79},
+  'מגירת תא מטען':           {x:.37, y:.868},
+  'אזור גלגל רזרבי בתא מטען': {x:.63, y:.868}
+};
+// Old drawing → new drawing, for pins whose names are not in CAR_LAYOUT (piecewise-linear in y).
+const OLD_TO_NEW_Y = [[0,0],[.06,.04],[.16,.395],[.30,.495],[.46,.595],[.58,.665],[.72,.795],[.86,.865],[1,1]];
+function remapY(y){
+  for(let i=1;i<OLD_TO_NEW_Y.length;i++){
+    const [a0,b0]=OLD_TO_NEW_Y[i-1], [a1,b1]=OLD_TO_NEW_Y[i];
+    if(y<=a1) return b0+(y-a0)*(b1-b0)/(a1-a0);
+  }
+  return y;
+}
+function migrateCarLayout(state){
+  state.meta = state.meta || {};
+  if(state.meta.carLayout===CAR_LAYOUT_VERSION) return false;
+  (state.locations||[]).forEach(l=>{
+    const p=CAR_LAYOUT[l.name];
+    if(p){ l.x=p.x; l.y=p.y; } else if(typeof l.y==='number'){ l.y=Math.min(.97,Math.max(.03,remapY(l.y))); }
+  });
+  state.meta.carLayout=CAR_LAYOUT_VERSION;
+  return true;
+}
+
 
 function startDrag(e){
   if(e.target.classList.contains('dot-edit')) return;
@@ -805,12 +987,81 @@ function wireMap(){
   vp.addEventListener('pointerup', end); vp.addEventListener('pointercancel', end);
 }
 
+
+/* ---------- Search tab ---------- */
+function renderSearch(){
+  const p=document.getElementById('search-panel'); if(!p) return;
+  p.innerHTML=`<div class="search-wrap"><label class="search-box">${ic('search')}
+      <input id="sq" type="search" placeholder="מה מחפשים?" autocomplete="off" enterkeyhint="search" value="${esc(searchQuery)}"></label></div>
+    <div id="sres"></div>`;
+  const input=p.querySelector('#sq');
+  input.addEventListener('input', ()=>{ searchQuery=input.value; renderSearchResults(); });
+  renderSearchResults();
+}
+function highlight(text, q){
+  const i=text.toLowerCase().indexOf(q.toLowerCase());
+  if(i<0||!q) return esc(text);
+  return esc(text.slice(0,i))+'<mark>'+esc(text.slice(i,i+q.length))+'</mark>'+esc(text.slice(i+q.length));
+}
+function renderSearchResults(){
+  const res=document.getElementById('sres'); if(!res) return;
+  const q=searchQuery.trim();
+  if(!q){ res.innerHTML=`<div class="muted">הקלידו שם של פריט כדי לגלות איפה הוא ברכב.</div>`; return; }
+  const r=searchItems(Store.state.locations,q);
+  res.innerHTML = r.length
+    ? `<div class="sec-head"><span class="sec-label">${r.length===1?'תוצאה אחת':`${r.length} תוצאות`}</span></div>
+       <div class="group">${r.map(x=>{
+         const top=getPath(Store.state.locations,x.location.id)[0];
+         return `<button class="row result" data-id="${x.location.id}">
+           <span class="r-icon">${x.location.icon||top?.icon||'📦'}</span>
+           <span class="r-text"><span>${highlight(x.item.name,q)}${(x.item.qty||1)>1?` <span class="it-qty-badge">×${x.item.qty}</span>`:''}</span><small>${esc(x.path)}</small></span>
+           ${ic('chev','chev')}</button>`;
+       }).join('')}</div>`
+    : `<div class="muted">לא נמצא פריט בשם "${esc(q)}".</div>`;
+  res.querySelectorAll('.result').forEach(b=>b.addEventListener('click', ()=>openLocationView(b.dataset.id)));
+}
+
+/* ---------- More tab: backup / restore / gaps / reminders ---------- */
+function renderMore(){
+  const p=document.getElementById('more-panel'); if(!p) return;
+  const meta=Store.state.meta||{}, g=meta.gaps||[], r=meta.reminders||[];
+  const {items, locs}=inventoryCounts();
+  const stale=Backup.isStale();
+  const prio=(x)=>/תמיד|גבוה|דחוף/.test(x||'')?'hi':'mid';
+  p.innerHTML=`
+    <div class="sec-head"><span class="sec-label">גיבוי ושחזור</span></div>
+    <div class="group">
+      <button class="row" id="btn-export"><span class="r-icon blue">${ic('cloud')}</span>
+        <span class="r-text"><span>גיבוי ל-iCloud</span><small>${stale?'⚠️ ':''}${backupWhen()}</small></span>${ic('chev','chev')}</button>
+      <button class="row" id="btn-import"><span class="r-icon green">${ic('restore')}</span>
+        <span class="r-text"><span>שחזור מגיבוי</span><small>בחירת קובץ גיבוי מ-iCloud Drive</small></span>${ic('chev','chev')}</button>
+    </div>
+    <p class="sec-foot">הנתונים נשמרים בטלפון. "גיבוי" פותח את תפריט השיתוף — בחרו "שמירה בקבצים" ← iCloud Drive.</p>
+
+    <div class="sec-head"><span class="sec-label">פערים ידועים — להשלמה</span></div>
+    <div class="group">${g.length ? g.map(x=>`<div class="row"><span class="r-text"><span>${esc(x.item)}</span><small>${esc(x.category||'')}</small></span>${x.priority?`<span class="badge ${prio(x.priority)}">${esc(x.priority)}</span>`:''}</div>`).join('')
+      : `<div class="row"><span class="r-text"><small>אין פערים פתוחים</small></span></div>`}</div>
+
+    <div class="sec-head"><span class="sec-label">תזכורות תחזוקה</span></div>
+    <div class="group">${r.length ? r.map(x=>`<div class="row"><span class="r-icon orange">📌</span><span class="r-text"><span>${esc(x)}</span></span></div>`).join('')
+      : `<div class="row"><span class="r-text"><small>אין תזכורות</small></span></div>`}</div>
+
+    <div class="sec-head"><span class="sec-label">ברכב</span></div>
+    <div class="group">
+      <div class="row"><span class="r-text">פריטים</span><span class="r-val">${items}</span></div>
+      <div class="row"><span class="r-text">מיקומים</span><span class="r-val">${locs}</span></div>
+    </div>
+    <p class="sec-foot" style="text-align:center;margin-top:26px">${esc((Store.state.car&&Store.state.car.model)||'')}</p>`;
+  p.querySelector('#btn-export').addEventListener('click', exportJson);
+  p.querySelector('#btn-import').addEventListener('click', ()=>document.getElementById('file-import').click());
+}
+
 /* =========================================================================
-   6. Modal infrastructure
+   6. Sheets, dialogs and the location view
    ========================================================================= */
-function makeSheet(){
+function makeSheet(cls){
   const bd=document.createElement('div'); bd.className='modal-backdrop';
-  bd.innerHTML='<div class="modal"></div>';
+  bd.innerHTML=`<div class="modal${cls?' '+cls:''}"></div>`;
   document.body.appendChild(bd);
   const modal=bd.querySelector('.modal');
   bd.addEventListener('click', e=>{ if(e.target===bd) bd.remove(); });
@@ -836,143 +1087,223 @@ function confirmDialog(message, opts){
     bd.querySelector('[data-ok]').addEventListener('click', ()=>done(true));
   });
 }
-function headHtml(title){ return `<div class="modal-head"><h3>${title}</h3><button class="modal-x" data-x>✕</button></div>`; }
+// iOS-style action sheet: a list of actions + cancel, sliding up from the bottom.
+function actionSheet(title, actions){
+  const bd=document.createElement('div'); bd.className='modal-backdrop as-bd';
+  bd.innerHTML=`<div class="as">
+      <div class="as-group">${title?`<div class="as-title">${esc(title)}</div>`:''}${
+        actions.map((a,i)=>`<button class="as-btn ${a.danger?'danger':''}" data-i="${i}">${esc(a.label)}</button>`).join('')}</div>
+      <div class="as-group"><button class="as-btn cancel" data-cancel>ביטול</button></div>
+    </div>`;
+  document.body.appendChild(bd);
+  const close=()=>bd.remove();
+  bd.addEventListener('click', e=>{ if(e.target===bd) close(); });
+  bd.querySelector('[data-cancel]').addEventListener('click', close);
+  bd.querySelectorAll('[data-i]').forEach(b=>b.addEventListener('click', ()=>{ close(); actions[+b.dataset.i].run(); }));
+}
+function headHtml(title){
+  return `<div class="modal-head"><span class="spacer"></span><h3>${title}</h3><button class="circle-btn modal-x" data-x aria-label="סגור">${ic('x')}</button></div>`;
+}
 
-/* ---------- Location view (main popup, navigable, drawer animation) ---------- */
+/* ---------- Location sheet (navigable) ---------- */
 function openLocationView(id){
-  const modal=makeSheet();
-  viewLoc=modal; viewCurrentId=id; viewAnimatedFor=null; viewSelected.clear();
-  modal.closest('.modal-backdrop').addEventListener('click', e=>{ if(e.target.classList.contains('modal-backdrop')){ viewLoc=null; viewCurrentId=null; } });
+  const modal=makeSheet('tall');
+  viewLoc=modal; viewCurrentId=id; viewAnimatedFor=null; viewSelected.clear(); viewSelecting=false; viewOpenItem=null;
+  modal.closest('.modal-backdrop').addEventListener('click', e=>{
+    if(e.target.classList.contains('modal-backdrop')){ viewLoc=null; viewCurrentId=null; renderCarMap(); }
+  });
   renderViewBody();
   renderCarMap();
 }
-function navView(id){ viewCurrentId=id; viewSelected.clear(); renderViewBody(); renderCarMap(); }
+function navView(id){ viewCurrentId=id; viewSelected.clear(); viewSelecting=false; viewOpenItem=null; renderViewBody(); renderCarMap(); }
 function updateBulkBar(){
   const bar=viewLoc && viewLoc.querySelector('#bulkbar'); if(!bar) return;
   const n=viewSelected.size;
-  bar.hidden = n===0;
-  const c=bar.querySelector('.bulk-count'); if(c) c.textContent=`נבחרו ${n}`;
+  const c=bar.querySelector('.bulk-count'); if(c) c.textContent = n ? `נבחרו ${n}` : 'בחרו פריטים';
+  bar.querySelectorAll('[data-bulk-move],[data-bulk-del]').forEach(b=>{ b.disabled=!n; b.style.opacity=n?'':'.4'; });
+}
+
+function itemRowHtml(it){
+  const sel=viewSelected.has(it.id), open=!viewSelecting && viewOpenItem===it.id, qty=it.qty||1;
+  return `<li class="item${sel?' selected':''}${open?' open':''}" data-id="${it.id}">
+    <div class="it-main">${viewSelecting?'<span class="it-check"></span>':''}
+      <div class="it-text"><span class="it-name">${esc(it.name)}</span>${it.note?`<span class="it-note-txt">${esc(it.note)}</span>`:''}</div>
+      ${qty>1?`<span class="it-qty-badge">×${qty}</span>`:''}
+    </div>
+    ${open?`<div class="it-edit">
+      <div class="it-edit-row"><span>כמות</span>
+        <div class="stepper"><button data-dec aria-label="פחות">${ic('minus')}</button><input type="number" class="it-qty" min="1" inputmode="numeric" value="${qty}"><button data-inc aria-label="יותר">${ic('plus')}</button></div></div>
+      <div class="it-edit-row"><span>הערה</span><input type="text" class="it-note" placeholder="הוסיפו הערה" value="${esc(it.note||'')}"></div>
+      <div class="it-edit-acts">
+        <button class="chip-btn" data-move-one>${ic('move')} העברה</button>
+        <button class="chip-btn danger" data-del-one>${ic('trash')} מחיקה</button>
+      </div>
+    </div>`:''}
+  </li>`;
 }
 
 function renderViewBody(){
   if(!viewLoc) return;
   const loc=findLocation(Store.state.locations, viewCurrentId);
   if(!loc){ closeSheetOf(viewLoc); viewLoc=null; viewCurrentId=null; return; }
-  const path=getPath(Store.state.locations, viewCurrentId);
-  const crumbs=path.map((p,i)=>`<button class="crumb ${i===path.length-1?'cur':''}" data-nav="${p.id}">${esc(p.name)}</button>`).join('<span class="sep">›</span>');
+  const prevBody=viewLoc.querySelector('.modal-body');
+  const keepScroll = prevBody && viewAnimatedFor===viewCurrentId ? prevBody.scrollTop : 0;
+  const path=getPath(Store.state.locations, viewCurrentId), top=path[0];
+  const crumbs = path.length>1 ? `<div class="breadcrumb">${
+      path.slice(0,-1).map(p=>`<button class="crumb" data-nav="${p.id}">${esc(p.name)}</button>`).join('<span class="sep">‹</span>')
+    }<span class="sep">‹</span><span class="crumb cur">${esc(loc.name)}</span></div>` : '';
 
-  const hasKids=(loc.children||[]).length>0;
-  const n=(loc.children||[]).length;
+  const kids=loc.children||[], n=kids.length, own=(loc.items||[]).length, total=countItems(loc);
   let gridStyle;
   if(n===9) gridStyle='grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,auto);grid-auto-flow:column';
-  else if(n>=3) gridStyle='grid-template-columns:repeat(2,1fr)';
+  else if(n>=2) gridStyle='grid-template-columns:repeat(2,1fr)';
   else gridStyle='grid-template-columns:1fr';
   const animate = viewAnimatedFor!==viewCurrentId; viewAnimatedFor=viewCurrentId;
-  const subs = hasKids ? `<div class="drawer ${animate?'animate':''}"><div class="drawer-grid" style="${gridStyle}">${
-    loc.children.map((c,i)=>`<div class="subcard" data-nav="${c.id}" style="animation-delay:${i*45}ms">
-      <div class="sc-actions">
-        <button class="sc-act" data-promote="${c.id}" title="הוצא ממיקום האב">⬆️</button>
-        <button class="sc-act del" data-delsub="${c.id}" title="מחק תת-מיקום">🗑️</button>
-      </div>
-      <span class="sc-icon">${c.icon||'📁'}</span><b>${esc(c.name)}</b><em>${countItems(c)} פריטים</em><span class="sc-bar"></span></div>`).join('')
-  }</div></div>` : '';
+  const subtitle=[loc.category, plural(total,'פריט','פריטים'), n?plural(n,'תת-מיקום','תתי-מיקומים'):''].filter(Boolean).join(' · ');
 
-  const items=(loc.items||[]).map(it=>`
-    <li class="item ${viewSelected.has(it.id)?'selected':''}" data-id="${it.id}">
-      <input type="checkbox" class="it-check" ${viewSelected.has(it.id)?'checked':''} title="בחר לפעולה מרובה">
-      <span class="it-name">${esc(it.name)}</span>
-      <input type="number" class="it-qty" min="1" value="${it.qty||1}" title="כמות">
-      <input type="text" class="it-note" placeholder="הערה" value="${esc(it.note||'')}">
-    </li>`).join('');
-  const bulkBar = `<div class="bulk-bar" id="bulkbar" ${viewSelected.size?'':'hidden'}>
-      <span class="bulk-count">נבחרו ${viewSelected.size}</span>
-      <div class="bulk-acts">
-        <button class="pill" data-bulk-move><span>↔️</span> העבר</button>
-        <button class="pill danger" data-bulk-del><span>🗑️</span> מחק</button>
-        <button class="pill" data-bulk-clear>בטל</button>
-      </div>
-    </div>`;
+  const tiles = n ? `<div class="sec-head"><span class="sec-label">תתי-מיקומים</span></div>
+    <div class="tiles${animate?' animate':''}" style="${gridStyle}">${kids.map((c,i)=>`
+      <div class="tile" data-nav="${c.id}" style="animation-delay:${i*35}ms">
+        <span class="t-icon">${c.icon||'📁'}</span><b>${esc(c.name)}</b><em>${plural(countItems(c),'פריט','פריטים')}</em>
+        <button class="t-more" data-submenu="${c.id}" aria-label="פעולות על ${esc(c.name)}">${ic('dots')}</button>
+      </div>`).join('')}</div>` : '';
 
-  viewLoc.innerHTML = headHtml(`${loc.icon||''} ${esc(loc.name)}`) + `
+  const itemsBlock = (own || !n) ? `
+    <div class="sec-head"><span class="sec-label">פריטים${own?` · ${own}`:''}</span>${own?`<button class="sec-link" data-select>${viewSelecting?'סיום':'בחירה'}</button>`:''}</div>
+    ${own ? `<ul class="items${viewSelecting?' selecting':''}">${loc.items.map(itemRowHtml).join('')}</ul>`
+          : `<div class="group"><div class="muted">אין פריטים כאן עדיין — הוסיפו את הראשון למטה.</div></div>`}` : '';
+
+  const foot = viewSelecting
+    ? `<div class="bulk-bar" id="bulkbar"><span class="bulk-count"></span>
+        <div class="bulk-acts"><button class="chip-btn" data-bulk-move>${ic('move')} העברה</button><button class="chip-btn danger" data-bulk-del>${ic('trash')} מחיקה</button></div></div>`
+    : `<form class="add-item" data-add><input placeholder="הוספת פריט…" autocomplete="off" enterkeyhint="done"><button type="submit" aria-label="הוסף">${ic('plus')}</button></form>`;
+
+  viewLoc.innerHTML = `
+    <div class="modal-head">
+      <button class="circle-btn" data-menu aria-label="פעולות על המיקום">${ic('dots')}</button><h3></h3>
+      <button class="circle-btn modal-x" data-x aria-label="סגור">${ic('x')}</button>
+    </div>
     <div class="modal-body">
-      <div class="breadcrumb">${crumbs}</div>
-      <div class="view-actions">
-        <button class="pill" data-edit><span>✏️</span> ערוך מיקום</button>
-        <button class="pill" data-split><span>✂️</span> פצל מיקום</button>
-        <button class="pill" data-addsub><span>📂</span> תת-מיקום</button>
-        <button class="pill" data-nest><span>📥</span> הפוך לתת-מיקום</button>
+      ${crumbs}
+      <div class="loc-hero" style="${top&&top.color?`--dot:${top.color}`:''}">
+        <span class="lh-icon">${loc.icon||top?.icon||'📦'}</span>
+        <div><h2>${esc(loc.name)}</h2><p>${esc(subtitle)}</p></div>
       </div>
-      ${subs}
-      <ul class="items">${items || (hasKids?'':'<li class="muted">אין פריטים כאן עדיין.</li>')}</ul>
-      ${bulkBar}
-      <form class="add-item" data-add><input placeholder="הוסף פריט ולחץ Enter..." autocomplete="off"><button type="submit">➕</button></form>
-    </div>`;
+      ${tiles}
+      ${itemsBlock}
+    </div>
+    <div class="modal-foot">${foot}</div>`;
+  const body=viewLoc.querySelector('.modal-body'); if(keepScroll) body.scrollTop=keepScroll;
   wireView(loc.id);
+  updateBulkBar();
 }
 
 function wireView(locId){
   const m=viewLoc;
-  const getItem=(itemId)=>findLocation(Store.state.locations,locId).items.find(i=>i.id===itemId);
+  const loc=()=>findLocation(Store.state.locations,locId);
+  const getItem=(itemId)=>loc().items.find(i=>i.id===itemId);
   m.querySelector('[data-x]').addEventListener('click', ()=>{ closeSheetOf(m); viewLoc=null; viewCurrentId=null; renderCarMap(); });
+  m.querySelector('[data-menu]').addEventListener('click', ()=>{
+    const acts=[
+      {label:'עריכת מיקום',            run:()=>openEditDialog(locId)},
+      {label:'הוספת תת-מיקום',          run:()=>openCreateLocationDialog(locId)},
+      {label:'פיצול מיקום',             run:()=>openSplitDialog(locId)},
+      {label:'העברה לתוך מיקום אחר',    run:()=>openNestModal(locId)}
+    ];
+    if((loc().items||[]).length && !viewSelecting) acts.push({label:'בחירת פריטים', run:()=>{ viewSelecting=true; viewOpenItem=null; renderViewBody(); }});
+    actionSheet(loc().name, acts);
+  });
   m.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click', ()=>navView(b.dataset.nav)));
-  m.querySelectorAll('[data-promote]').forEach(b=>b.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation();
-    const cid=b.dataset.promote, child=findLocation(Store.state.locations,cid);
-    const two=(findParentArray(Store.state.locations,cid)||[]).length===2;
-    const msg = two ? `הוצאת "${child.name}" תפרק את הקבוצה — גם תת-המיקום השני יצא ויהפוך למיקום עצמאי. להמשיך?`
-                    : `להוציא את "${child.name}" מ-"${findLocation(Store.state.locations,locId).name}" ולהפוך אותו למיקום עצמאי?`;
-    confirmDialog(msg,{okText:'הוצא'}).then(ok=>{ if(ok) Store.mutate(()=>promoteLocation(Store.state.locations,cid)); });
+  m.querySelectorAll('[data-submenu]').forEach(b=>b.addEventListener('click', e=>{
+    e.preventDefault(); e.stopPropagation();
+    const cid=b.dataset.submenu, child=findLocation(Store.state.locations,cid);
+    actionSheet(child.name, [
+      {label:'פתיחה', run:()=>navView(cid)},
+      {label:'הוצאה ממיקום האב', run:()=>promoteSub(locId, cid)},
+      {label:'מחיקה', danger:true, run:()=>deleteSub(cid)}
+    ]);
   }));
-  m.querySelectorAll('[data-delsub]').forEach(b=>b.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation();
-    const cid=b.dataset.delsub, child=findLocation(Store.state.locations,cid);
-    const c=countItems(child), s=(child.children||[]).length;
-    confirmDialog(`למחוק את "${child.name}"? יימחקו ${c} פריטים${s?` ו-${s} תת-מיקומים`:''}.`,{danger:true,okText:'מחק'})
-      .then(ok=>{ if(ok) Store.mutate(()=>removeLocation(Store.state.locations,cid)); });
-  }));
-  m.querySelector('[data-edit]').addEventListener('click', ()=>openEditDialog(locId));
-  m.querySelector('[data-split]').addEventListener('click', ()=>openSplitDialog(locId));
-  m.querySelector('[data-nest]').addEventListener('click', ()=>openNestModal(locId));
-  m.querySelector('[data-addsub]').addEventListener('click', ()=>openCreateLocationDialog(locId));
+  const sel=m.querySelector('[data-select]');
+  if(sel) sel.addEventListener('click', ()=>{ viewSelecting=!viewSelecting; viewSelected.clear(); viewOpenItem=null; renderViewBody(); });
+
   m.querySelectorAll('.item').forEach(row=>{
     const itemId=row.dataset.id;
-    row.querySelector('.it-check').addEventListener('change', e=>{   // transient selection, not persisted
-      if(e.target.checked) viewSelected.add(itemId); else viewSelected.delete(itemId);
-      row.classList.toggle('selected', e.target.checked);
-      updateBulkBar();
+    row.querySelector('.it-main').addEventListener('click', ()=>{
+      if(viewSelecting){   // transient selection, not persisted
+        if(viewSelected.has(itemId)) viewSelected.delete(itemId); else viewSelected.add(itemId);
+        row.classList.toggle('selected', viewSelected.has(itemId));
+        updateBulkBar();
+      } else {
+        viewOpenItem = viewOpenItem===itemId ? null : itemId;
+        renderViewBody();
+      }
     });
-    row.querySelector('.it-qty').addEventListener('change', e=>Store.mutate(()=>{ getItem(itemId).qty=Math.max(1,+e.target.value||1); }));
-    row.querySelector('.it-note').addEventListener('change', e=>Store.mutate(()=>{ getItem(itemId).note=e.target.value; }));
+    if(!row.classList.contains('open')) return;
+    const qtyIn=row.querySelector('.it-qty');
+    const setQty=(v)=>Store.mutate(()=>{ getItem(itemId).qty=Math.max(1, Math.round(+v)||1); });
+    row.querySelector('[data-dec]').addEventListener('click', ()=>setQty((getItem(itemId).qty||1)-1));
+    row.querySelector('[data-inc]').addEventListener('click', ()=>setQty((getItem(itemId).qty||1)+1));
+    qtyIn.addEventListener('change', e=>setQty(e.target.value));
+    row.querySelector('.it-note').addEventListener('change', e=>Store.mutate(()=>{ getItem(itemId).note=e.target.value.trim(); }));
+    row.querySelector('[data-move-one]').addEventListener('click', ()=>openMoveModal(locId,[itemId]));
+    row.querySelector('[data-del-one]').addEventListener('click', ()=>{
+      confirmDialog(`למחוק את "${getItem(itemId).name}"?`,{danger:true,okText:'מחיקה'}).then(ok=>{
+        if(!ok) return; viewOpenItem=null; Store.mutate(()=>removeItem(loc(), itemId));
+      });
+    });
   });
+
   // bulk actions on the selected items
-  m.querySelector('[data-bulk-move]').addEventListener('click', ()=>{ const ids=[...viewSelected]; if(ids.length) openMoveModal(locId, ids); });
-  m.querySelector('[data-bulk-del]').addEventListener('click', ()=>{
+  const bm=m.querySelector('[data-bulk-move]');
+  if(bm) bm.addEventListener('click', ()=>{ const ids=[...viewSelected]; if(ids.length) openMoveModal(locId, ids); });
+  const bdl=m.querySelector('[data-bulk-del]');
+  if(bdl) bdl.addEventListener('click', ()=>{
     const ids=[...viewSelected]; if(!ids.length) return;
-    confirmDialog(`למחוק ${ids.length} פריטים נבחרים?`,{danger:true,okText:'מחק'}).then(ok=>{
+    confirmDialog(`למחוק ${ids.length} פריטים נבחרים?`,{danger:true,okText:'מחיקה'}).then(ok=>{
       if(!ok) return;
-      viewSelected.clear();   // clear before mutate so the re-render hides the bulk bar
-      Store.mutate(()=>{ const l=findLocation(Store.state.locations,locId); ids.forEach(id=>removeItem(l,id)); });
+      viewSelected.clear(); viewSelecting=false;   // clear before mutate so the re-render drops the bulk bar
+      Store.mutate(()=>{ const l=loc(); ids.forEach(id=>removeItem(l,id)); });
     });
   });
-  m.querySelector('[data-bulk-clear]').addEventListener('click', ()=>{ viewSelected.clear(); renderViewBody(); });
   const form=m.querySelector('[data-add]');
-  form.addEventListener('submit', e=>{ e.preventDefault(); const inp=form.querySelector('input'); const v=inp.value.trim(); if(!v) return;
-    Store.mutate(()=>addItem(findLocation(Store.state.locations,locId), v));
+  if(form) form.addEventListener('submit', e=>{ e.preventDefault(); const inp=form.querySelector('input'); const v=inp.value.trim(); if(!v) return;
+    Store.mutate(()=>addItem(loc(), v));
+    const b=viewLoc?.querySelector('.modal-body'); if(b) b.scrollTop=b.scrollHeight;
     const ni=viewLoc?.querySelector('[data-add] input'); if(ni) ni.focus();
   });
 }
+function promoteSub(parentId, cid){
+  const child=findLocation(Store.state.locations,cid);
+  const two=(findParentArray(Store.state.locations,cid)||[]).length===2;
+  const msg = two ? `הוצאת "${child.name}" תפרק את הקבוצה — גם תת-המיקום השני יצא ויהפוך למיקום עצמאי. להמשיך?`
+                  : `להוציא את "${child.name}" מ-"${findLocation(Store.state.locations,parentId).name}" ולהפוך אותו למיקום עצמאי?`;
+  confirmDialog(msg,{okText:'הוצאה'}).then(ok=>{ if(ok) Store.mutate(()=>promoteLocation(Store.state.locations,cid)); });
+}
+function deleteSub(cid){
+  const child=findLocation(Store.state.locations,cid);
+  const c=countItems(child), s=(child.children||[]).length;
+  confirmDialog(`למחוק את "${child.name}"? יימחקו ${c} פריטים${s?` ו-${s} תתי-מיקומים`:''}.`,{danger:true,okText:'מחיקה'})
+    .then(ok=>{ if(ok) Store.mutate(()=>removeLocation(Store.state.locations,cid)); });
+}
 
-/* ---------- Move item ---------- */
+/* ---------- Location picker rows (move + nest) ---------- */
+function pickerRow(l, depth, disabled, count){
+  return `<button class="tree-row" data-id="${l.id}" style="padding-inline-start:${16+depth*22}px" ${disabled?'disabled':''}>
+    <span class="tr-icon">${l.icon||'📁'}</span><span class="tr-name">${esc(l.name)}</span><span class="tr-count">${count}</span></button>`;
+}
+
+/* ---------- Move items ---------- */
 function openMoveModal(fromLocId, itemIds){
-  const modal=makeSheet();
+  const modal=makeSheet('tall');
   const rows=[];
-  walk(Store.state.locations, (l,parent,depth)=>{
-    rows.push(`<button class="tree-row" data-id="${l.id}" style="padding-inline-start:${depth*18+12}px" ${l.id===fromLocId?'disabled':''}>${l.icon||'📁'} <span>${esc(l.name)}</span><span class="tr-count">${(l.items||[]).length}</span></button>`);
-  });
-  modal.innerHTML=headHtml(`↔️ העבר ${itemIds.length} פריטים אל…`)+`<div class="modal-body"><div class="tree">${rows.join('')}</div></div>`;
+  walk(Store.state.locations, (l,parent,depth)=>{ rows.push(pickerRow(l, depth, l.id===fromLocId, (l.items||[]).length)); });
+  modal.innerHTML=headHtml(itemIds.length===1?'העברת פריט':`העברת ${itemIds.length} פריטים`)+
+    `<div class="modal-body"><div class="sec-head"><span class="sec-label">בחרו לאן להעביר</span></div><div class="tree">${rows.join('')}</div></div>`;
   modal.querySelector('[data-x]').addEventListener('click', ()=>closeSheetOf(modal));
   modal.querySelectorAll('.tree-row').forEach(b=>b.addEventListener('click', ()=>{
     if(b.disabled) return;
     const to=b.dataset.id;
-    viewSelected.clear();   // clear before mutate so the re-render hides the bulk bar
+    viewSelected.clear(); viewSelecting=false; viewOpenItem=null;   // clear before mutate so the re-render drops the bulk bar
     Store.mutate(()=>{ itemIds.forEach(id=>moveItem(Store.state.locations, id, fromLocId, to)); });
     closeSheetOf(modal);
   }));
@@ -984,14 +1315,14 @@ function openNestModal(sourceId){
   const invalid=new Set(); walk([source], l=>invalid.add(l.id));   // self + descendants can't be targets
   const currentParentArr=findParentArray(Store.state.locations,sourceId);
   let currentParent=null; walk(Store.state.locations, l=>{ if(l.children===currentParentArr) currentParent=l; });
-  const modal=makeSheet();
+  const modal=makeSheet('tall');
   const rows=[];
   walk(Store.state.locations, (l,parent,depth)=>{
     const disabled = invalid.has(l.id) || l.id===(currentParent&&currentParent.id);   // skip self/descendants + the existing parent
-    rows.push(`<button class="tree-row" data-id="${l.id}" style="padding-inline-start:${depth*18+12}px" ${disabled?'disabled':''}>${l.icon||'📁'} <span>${esc(l.name)}</span><span class="tr-count">${countItems(l)}</span></button>`);
+    rows.push(pickerRow(l, depth, disabled, countItems(l)));
   });
-  modal.innerHTML=headHtml(`📥 הפוך את "${esc(source.name)}" לתת-מיקום של…`)+
-    `<div class="modal-body"><p class="muted" style="margin:0 0 12px">בחר את המיקום שיכיל אותו:</p><div class="tree">${rows.join('')}</div></div>`;
+  modal.innerHTML=headHtml('העברה לתוך מיקום')+
+    `<div class="modal-body"><div class="sec-head"><span class="sec-label">"${esc(source.name)}" יהפוך לתת-מיקום של…</span></div><div class="tree">${rows.join('')}</div></div>`;
   modal.querySelector('[data-x]').addEventListener('click', ()=>closeSheetOf(modal));
   modal.querySelectorAll('.tree-row').forEach(b=>b.addEventListener('click', ()=>{
     if(b.disabled) return;
@@ -1007,17 +1338,14 @@ function openSplitDialog(id){
   const loc=findLocation(Store.state.locations,id); if(!loc) return;
   const modal=makeSheet();
   const items=(loc.items||[]);
-  const list = items.length ? items.map(it=>`<label class="chk"><input type="checkbox" value="${it.id}"><span>${esc(it.name)}</span></label>`).join('')
-    : '<div class="muted">אין פריטים ישירים לפיצול — עדיין ייווצר מיקום ריק חדש לצידו.</div>';
-  modal.innerHTML=headHtml('✂️ פיצול מיקום')+`
+  const list = items.length ? `<div class="checklist">${items.map(it=>`<label class="chk"><input type="checkbox" value="${it.id}"><span>${esc(it.name)}</span></label>`).join('')}</div>`
+    : '<div class="group"><div class="muted">אין פריטים ישירים לפיצול — ייווצר מיקום ריק חדש לצידו.</div></div>';
+  modal.innerHTML=headHtml('פיצול מיקום')+`
     <div class="modal-body">
-      <p class="split-note">בחרו אילו פריטים יעברו למיקום החדש. הוא ייווצר לצד "${esc(loc.name)}" עם אותה קטגוריה.</p>
-      <div class="field"><span>שם המיקום החדש</span><input id="sp-name" value="${esc(loc.name)} (חדש)"></div>
-      <div class="checklist">${list}</div>
-      <div class="btn-row">
-        <button class="btn go grow" id="sp-go">פצל</button>
-        <button class="btn" data-x>ביטול</button>
-      </div>
+      <div class="form-group"><label class="field"><span>שם חדש</span><input id="sp-name" value="${esc(loc.name)} (חדש)"></label></div>
+      <p class="form-note">המיקום החדש ייווצר לצד "${esc(loc.name)}" באותה קטגוריה. סמנו אילו פריטים יעברו אליו:</p>
+      ${list}
+      <div class="btn-row"><button class="btn go" id="sp-go">פיצול</button></div>
     </div>`;
   modal.querySelector('[data-x]').addEventListener('click', ()=>closeSheetOf(modal));
   modal.querySelector('#sp-go').addEventListener('click', ()=>{
@@ -1029,21 +1357,26 @@ function openSplitDialog(id){
   });
 }
 
-/* ---------- Edit / delete / add-sub location ---------- */
+/* ---------- Edit / delete / create location ---------- */
+function locationFormHtml(name, placeholder, category, icon, color){
+  return `<div class="form-group">
+      <label class="field"><span>שם</span><input id="lm-name" value="${esc(name)}" placeholder="${esc(placeholder||'')}" autocomplete="off"></label>
+      ${categoryFieldHtml(category)}
+      <div class="row-2">
+        <label class="field"><span>אייקון</span><input id="lm-icon" value="${esc(icon||'')}" maxlength="4" placeholder="📍"></label>
+        <label class="field"><span>צבע</span><input id="lm-color" type="color" value="${color||'#0a84ff'}"></label>
+      </div>
+    </div>`;
+}
 function openEditDialog(id){
   const loc=findLocation(Store.state.locations,id); if(!loc) return;
   const modal=makeSheet();
   modal.innerHTML=headHtml('עריכת מיקום')+`
     <div class="modal-body">
-      <div class="field"><span>שם</span><input id="lm-name" value="${esc(loc.name)}"></div>
-      <div class="row">
-        ${categoryFieldHtml(loc.category)}
-        <div class="field"><span>אמוג׳י</span><input id="lm-icon" value="${esc(loc.icon||'')}" maxlength="4"></div>
-      </div>
-      <div class="field"><span>צבע נקודה</span><input id="lm-color" type="color" value="${loc.color||'#5b9dff'}"></div>
+      ${locationFormHtml(loc.name, '', loc.category, loc.icon, loc.color)}
       <div class="btn-row">
-        <button class="btn go grow" id="lm-save">💾 שמור</button>
-        <button class="btn danger" id="lm-del">🗑️ מחק</button>
+        <button class="btn go" id="lm-save">שמירה</button>
+        <button class="btn danger" id="lm-del">מחיקת המיקום</button>
       </div>
     </div>`;
   modal.querySelector('[data-x]').addEventListener('click', ()=>closeSheetOf(modal));
@@ -1059,13 +1392,13 @@ function openEditDialog(id){
   });
   modal.querySelector('#lm-del').addEventListener('click', ()=>{
     const c=countItems(loc), subs=(loc.children||[]).length;
-    confirmDialog(`למחוק את "${loc.name}"? יימחקו ${c} פריטים ו-${subs} תת-מיקומים.`,{danger:true,okText:'מחק'}).then(ok=>{
+    confirmDialog(`למחוק את "${loc.name}"? יימחקו ${c} פריטים${subs?` ו-${subs} תתי-מיקומים`:''}.`,{danger:true,okText:'מחיקה'}).then(ok=>{
       if(!ok) return;
       const parentLoc = Store.state.locations.includes(loc)?null:findLocation(Store.state.locations, getPath(Store.state.locations,id).slice(-2,-1)[0]?.id);
       const wasViewingDeleted = viewCurrentId===id;
       // Redirect the open view to the parent BEFORE mutating, so the re-render
       // triggered by the mutation lands on the parent (with the child gone)
-      // instead of finding a deleted id and closing the whole popup.
+      // instead of finding a deleted id and closing the whole sheet.
       if(wasViewingDeleted && parentLoc){ viewCurrentId=parentLoc.id; viewAnimatedFor=null; }
       Store.mutate(()=>removeLocation(Store.state.locations,id));
       closeSheetOf(modal);
@@ -1075,26 +1408,23 @@ function openEditDialog(id){
 }
 
 // New location / sub-location: show the form FIRST; nothing is created or saved
-// until the user presses "צור". Cancelling/closing leaves the inventory untouched.
+// until the user presses "יצירה". Cancelling/closing leaves the inventory untouched.
 // parentId=null → new top-level location; parentId set → new sub-location.
 function openCreateLocationDialog(parentId){
   const parent = parentId ? findLocation(Store.state.locations,parentId) : null;
   if(parentId && !parent) return;
   const isSub = !!parent;
-  const defName = isSub ? 'תת-מיקום חדש' : 'מיקום חדש';
+  const title = isSub ? 'תת-מיקום חדש' : 'מיקום חדש';
   const defCat  = isSub ? (parent.category||'') : 'כללי';
   const defIcon = isSub ? '' : '📍';
   const modal=makeSheet();
-  modal.innerHTML=headHtml(defName)+`
+  modal.innerHTML=headHtml(title)+`
     <div class="modal-body">
-      <div class="field"><span>שם</span><input id="lm-name" value="${esc(defName)}"></div>
-      <div class="row">
-        ${categoryFieldHtml(defCat)}
-        <div class="field"><span>אמוג׳י</span><input id="lm-icon" value="${esc(defIcon)}" maxlength="4"></div>
-      </div>
-      <div class="field"><span>צבע נקודה</span><input id="lm-color" type="color" value="#5b9dff"></div>
+      ${isSub?`<p class="form-note">בתוך "${esc(parent.name)}"</p>`:''}
+      ${locationFormHtml('', isSub?'למשל: תא עליון':'למשל: תא כפפות', defCat, defIcon, '')}
+      ${isSub?'':'<p class="form-note">אחרי היצירה הנקודה תופיע על הרכב — גררו אותה למקום הנכון.</p>'}
       <div class="btn-row">
-        <button class="btn go grow" id="lm-create">➕ צור</button>
+        <button class="btn go" id="lm-create">יצירה</button>
         <button class="btn" id="lm-cancel">ביטול</button>
       </div>
     </div>`;
@@ -1116,36 +1446,31 @@ function openCreateLocationDialog(parentId){
     });
     closeSheetOf(modal);
     if(isSub){ navView(created.id); }
-    else { App.editMode=true; renderApp(); }   // show the new pin on the map for positioning
+    else { App.tab='map'; App.editMode=true; renderApp(); }   // show the new pin on the map for positioning
   });
-  setTimeout(()=>{ const n=modal.querySelector('#lm-name'); n.focus(); n.select(); }, 0);
+  setTimeout(()=>modal.querySelector('#lm-name')?.focus(), 0);
 }
 
-/* ---------- List (category tree) ---------- */
-function openListModal(){
-  const modal=makeSheet(); listModal=modal;
-  modal.closest('.modal-backdrop').addEventListener('click', e=>{ if(e.target.classList.contains('modal-backdrop')) listModal=null; });
-  renderListBody();
-}
+/* ---------- Locations tab (category tree) ---------- */
+function openListModal(){ switchTab('list'); }
 function renderListBody(){
   if(!listModal) return;
   const groups={};
   Store.state.locations.forEach(l=>{ (groups[l.category||'כללי'] ||= []).push(l); });
   // Top-level rows only — sub-locations are hidden here (open a location to see them).
   // The count already includes everything nested inside via countItems().
-  const rowFor=(l)=>`<button class="tree-row" data-open="${l.id}" style="padding-inline-start:12px">${l.icon||'📍'} <span>${esc(l.name)}</span><span class="tr-count">${countItems(l)}</span></button>`;
+  const rowFor=(l)=>`<button class="tree-row" data-open="${l.id}"><span class="tr-icon">${l.icon||'📍'}</span><span class="tr-name">${esc(l.name)}</span><span class="tr-count">${countItems(l)}</span>${ic('chev','chev')}</button>`;
   const html=Object.entries(groups).map(([cat,list])=>{
     const collapsed=listCollapsed.has(cat);
     const catItems=list.reduce((n,l)=>n+countItems(l),0);
     return `<div class="cat-head">`+
         `<button class="cat-label${collapsed?' collapsed':''}" data-cat="${esc(cat)}">`+
-          `<span class="cat-chevron">▾</span><span class="cat-name">${esc(cat)}</span><span class="cat-count">${catItems}</span></button>`+
-        `<button class="cat-edit" data-catedit="${esc(cat)}" title="ערוך קטגוריה">✎</button>`+
+          `<span class="cat-chevron">${ic('down')}</span><span class="cat-name">${esc(cat)}</span><span class="cat-count">· ${plural(catItems,'פריט','פריטים')}</span></button>`+
+        `<button class="cat-edit" data-catedit="${esc(cat)}">שינוי שם</button>`+
       `</div>`+
-      `<div class="tree"${collapsed?' hidden':''}>${list.map(l=>rowFor(l)).join('')}</div>`;
+      `<div class="tree"${collapsed?' hidden':''}>${list.map(rowFor).join('')}</div>`;
   }).join('');
-  listModal.innerHTML=headHtml('📋 כל המיקומים')+`<div class="modal-body">${html}</div>`;
-  listModal.querySelector('[data-x]').addEventListener('click', ()=>{ closeSheetOf(listModal); listModal=null; });
+  listModal.innerHTML = html || `<div class="muted">אין מיקומים עדיין. לחצו + כדי להוסיף.</div>`;
   listModal.querySelectorAll('[data-cat]').forEach(b=>b.addEventListener('click', ()=>{
     const c=b.dataset.cat; if(listCollapsed.has(c)) listCollapsed.delete(c); else listCollapsed.add(c);
     renderListBody();
@@ -1153,17 +1478,17 @@ function renderListBody(){
   listModal.querySelectorAll('[data-catedit]').forEach(b=>b.addEventListener('click', e=>{
     e.stopPropagation(); openCategoryRenameDialog(b.dataset.catedit);
   }));
-  listModal.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click', ()=>{ closeSheetOf(listModal); listModal=null; openLocationView(b.dataset.open); }));
+  listModal.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click', ()=>openLocationView(b.dataset.open)));
 }
 // Rename a category — applies to every top-level location in that group.
 function openCategoryRenameDialog(cat){
   const modal=makeSheet();
-  modal.innerHTML=headHtml('עריכת קטגוריה')+`
+  modal.innerHTML=headHtml('שינוי שם קטגוריה')+`
     <div class="modal-body">
-      <div class="field"><span>שם הקטגוריה</span><input id="cat-name" value="${esc(cat)}"></div>
-      <p class="muted" style="font-size:12px;margin:2px 4px">השינוי יחול על כל המיקומים בקטגוריה זו.</p>
+      <div class="form-group"><label class="field"><span>שם</span><input id="cat-name" value="${esc(cat)}"></label></div>
+      <p class="form-note">השינוי יחול על כל המיקומים בקטגוריה זו.</p>
       <div class="btn-row">
-        <button class="btn go grow" id="cat-save">💾 שמור</button>
+        <button class="btn go" id="cat-save">שמירה</button>
         <button class="btn" id="cat-cancel">ביטול</button>
       </div>
     </div>`;
@@ -1182,57 +1507,22 @@ function openCategoryRenameDialog(cat){
   setTimeout(()=>{ const n=modal.querySelector('#cat-name'); n.focus(); n.select(); }, 0);
 }
 
-/* ---------- Search ---------- */
-function openSearchModal(){
-  const modal=makeSheet();
-  modal.innerHTML=headHtml('🔍 חיפוש פריט')+`
-    <div class="modal-body">
-      <input class="search-input" id="sq" placeholder="הקלד שם פריט..." autocomplete="off">
-      <ul class="results" id="sres"></ul>
-    </div>`;
-  const input=modal.querySelector('#sq'), res=modal.querySelector('#sres');
-  function run(){
-    const q=input.value; const r=searchItems(Store.state.locations,q);
-    if(!q.trim()){ res.innerHTML=`<div class="muted">התחל להקליד כדי לחפש בכל הרכב.</div>`; return; }
-    res.innerHTML = r.length ? r.map(x=>`<button class="result" data-id="${x.location.id}"><b>${esc(x.item.name)}</b><small>${esc(x.path)}</small></button>`).join('')
-      : `<div class="muted">לא נמצאו פריטים תואמים.</div>`;
-    res.querySelectorAll('.result').forEach(b=>b.addEventListener('click', ()=>{ closeSheetOf(modal); openLocationView(b.dataset.id); }));
-  }
-  input.addEventListener('input', run); run();
-  modal.querySelector('[data-x]').addEventListener('click', ()=>closeSheetOf(modal));
-  setTimeout(()=>input.focus(), 60);
-}
-
-/* ---------- Info ---------- */
-function openInfoModal(){
-  const modal=makeSheet();
-  const g=Store.state.meta.gaps||[], r=Store.state.meta.reminders||[];
-  const gaps=g.length?`<table class="gaps"><tr><th>פריט</th><th>קטגוריה</th><th>עדיפות</th></tr>${g.map(x=>`<tr><td>${esc(x.item)}</td><td>${esc(x.category)}</td><td>${esc(x.priority)}</td></tr>`).join('')}</table>`:'<p class="muted">אין פערים.</p>';
-  const rem=r.length?`<ul class="reminders">${r.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
-  modal.innerHTML=headHtml('ℹ️ מידע נוסף')+`<div class="modal-body"><div class="info-h">⚠️ פערים ידועים - להשלמה עתידית</div>${gaps}<div class="info-h">📌 תזכורות תחזוקה</div>${rem}</div>`;
-  modal.querySelector('[data-x]').addEventListener('click', ()=>closeSheetOf(modal));
-}
-
 /* =========================================================================
    7. Toolbar wiring + export/import
    ========================================================================= */
 let __saveStatusTimer=null;
 function setSaveStatus(state){
   const el=document.getElementById('save-status'); if(!el) return;
-  const label={saving:'שומר…', saved:'נשמר ✓', error:'שגיאת שמירה', conflict:'התנגשות — רענון נדרש'}[state]||'';
-  el.textContent=label; el.className='save-status '+state; el.hidden=!label;
+  const label={error:'שגיאת שמירה'}[state]||'';
+  el.textContent=label; el.hidden=!label;
   clearTimeout(__saveStatusTimer);
-  if(state==='saved') __saveStatusTimer=setTimeout(()=>{ el.hidden=true; }, 1800);
 }
 function wireToolbar(){
-  document.getElementById('btn-edit').addEventListener('click', ()=>{ App.editMode=!App.editMode; renderApp(); });
-  const addLocBtn=document.getElementById('btn-add-loc');   // only present in edit mode
+  document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click', ()=>switchTab(b.dataset.tab)));
+  const ed=document.getElementById('btn-edit');
+  if(ed) ed.addEventListener('click', ()=>{ App.editMode=!App.editMode; renderApp(); });
+  const addLocBtn=document.getElementById('btn-add-loc');
   if(addLocBtn) addLocBtn.addEventListener('click', ()=>openCreateLocationDialog());
-  document.getElementById('btn-search').addEventListener('click', openSearchModal);
-  document.getElementById('btn-list').addEventListener('click', openListModal);
-  document.getElementById('btn-info').addEventListener('click', openInfoModal);
-  document.getElementById('btn-export').addEventListener('click', exportJson);
-  document.getElementById('btn-import').addEventListener('click', ()=>document.getElementById('file-import').click());
   document.getElementById('file-import').addEventListener('change', importJson);
 }
 async function exportJson(){
@@ -1493,7 +1783,7 @@ function showTestResults(r){
 /* =========================================================================
    9. Bootstrap
    ========================================================================= */
-Store.subscribe(()=>{ renderStats(); renderCarMap(); if(viewLoc) renderViewBody(); if(listModal) renderListBody(); });
+Store.subscribe(()=>{ renderStats(); renderCarMap(); if(viewLoc) renderViewBody(); if(listModal) renderListBody(); if(App.tab==='search') renderSearchResults(); });
 if(location.search.includes('test')){
   const r=runSelfTests(); console.log('Self-tests', r);
   document.addEventListener('DOMContentLoaded',()=>showTestResults(r));
