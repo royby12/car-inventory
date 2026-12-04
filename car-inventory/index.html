@@ -96,6 +96,29 @@
   .map-viewport{position:absolute;inset:0;overflow:hidden;touch-action:none;display:grid;place-items:center;cursor:grab}
   .map-viewport:active{cursor:grabbing}
   #car-map{width:100%;height:100%;display:grid;place-items:center;transform-origin:0 0;will-change:transform}
+  /* view toggle (drawing | zones) */
+  .view-seg{position:absolute;top:10px;inset-inline-end:10px;z-index:9;display:flex;background:var(--fill);border-radius:9px;padding:2px;
+    box-shadow:0 1px 6px rgba(0,0,0,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  .view-seg button{height:28px;padding:0 12px;border-radius:7px;font-size:13px;font-weight:600;color:var(--label)}
+  .view-seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+  /* zones view */
+  .zones-scroll{position:absolute;inset:0;overflow-y:auto;padding:50px 14px 12px;display:flex}
+  .editing-zones .zones-scroll{padding-bottom:84px}
+  .zones-car{flex:1;min-height:100%;display:flex;flex-direction:column;gap:6px;padding:22px 10px 12px;border-radius:64px 64px 30px 30px;
+    background:var(--fill);border:2px solid var(--sep);direction:ltr}
+  .zwind{height:12px;margin:-12px 22px 2px;border-radius:10px 10px 4px 4px;background:var(--fill2);flex:none}
+  .zrow{display:flex;flex-direction:column;gap:3px;min-height:52px}
+  .zrow-name{font-size:11px;font-weight:700;color:var(--label2);direction:rtl;text-align:center;padding:2px 0}
+  .zrow-cells{flex:1;display:flex;gap:6px;direction:ltr}
+  .zcell{flex:1 1 0;min-width:0;min-height:46px;position:relative;direction:rtl;text-align:right;background:var(--card);border-radius:12px;
+    border:1.5px solid transparent;box-shadow:0 1px 2px rgba(0,0,0,.08);padding:7px 8px 30px;display:flex;flex-direction:column;gap:4px;color:var(--label)}
+  .zcell:active{filter:brightness(.95)}
+  .zcell.sel{border-color:var(--tint);box-shadow:0 0 0 3px color-mix(in srgb,var(--tint) 25%,transparent)}
+  .zc-title{font-size:13px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .zc-count{position:absolute;bottom:6px;left:6px;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--dot,var(--tint));color:#fff;
+    font-size:11.5px;font-weight:700;display:grid;place-items:center}
+  .zc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:auto;margin-left:28px}
+  .zc-grid i{height:12px;border-radius:3px;background:var(--fill)}
   .car-stage{position:relative;height:min(96%,860px);aspect-ratio:360/760;width:auto;max-width:100%}
   .car-svg{width:100%;height:100%;display:block;filter:drop-shadow(0 18px 30px rgba(0,0,0,.28))}
   .car-stage.editing{outline:2px dashed var(--orange);outline-offset:8px;border-radius:44px}
@@ -687,6 +710,13 @@ function openPhotoViewer(id){
    5. App shell: title band, tab bar, panels, car map
    ========================================================================= */
 const App = { editMode:false, tab:'map' };
+// Device-only UI preferences (never exported with the inventory).
+const UI_KEY = 'car-inventory-ui';
+const UiPref = {
+  get(){ try{ return Object.assign({view:'drawing'}, JSON.parse(localStorage.getItem(UI_KEY))||{}); }catch(e){ return {view:'drawing'}; } },
+  set(patch){ try{ localStorage.setItem(UI_KEY, JSON.stringify(Object.assign(this.get(), patch))); }catch(e){} }
+};
+function mapView(){ return UiPref.get().view==='zones' ? 'zones' : 'drawing'; }
 let mapZoom = 1, mapTx = 0, mapTy = 0;   // car-map zoom & pan
 let viewLoc = null;       // currently open location sheet <div class="modal">, or null
 let viewCurrentId = null; // location id shown inside the open sheet
@@ -758,15 +788,22 @@ function renderApp(){
 }
 
 function panelHtml(){
-  if(App.tab==='map') return `<section class="panel map-panel">
-      ${App.editMode?`<div class="edit-hint">✋ <span><b>מצב עריכה</b> · גררו נקודה כדי למקם אותה, ✎ לעריכת המיקום</span></div>`:''}
-      <div class="map-viewport" id="viewport"><div id="car-map"></div></div>
+  if(App.tab==='map'){
+    const zones=mapView()==='zones';
+    const hint = zones ? '＋ להוספת מיקום, ✎ לעריכה, לחיצה על שם שורה לניהול השורות' : 'גררו נקודה כדי למקם אותה, ✎ לעריכת המיקום';
+    return `<section class="panel map-panel${zones&&App.editMode?' editing-zones':''}">
+      ${App.editMode?`<div class="edit-hint">✋ <span><b>מצב עריכה</b> · ${hint}</span></div>`:''}
+      <div class="view-seg" id="view-seg" role="tablist">
+        <button data-view="drawing" class="${zones?'':'on'}">ציור</button><button data-view="zones" class="${zones?'on':''}">אזורים</button>
+      </div>
+      ${zones ? `<div class="zones-scroll" id="zones-map"></div>` : `<div class="map-viewport" id="viewport"><div id="car-map"></div></div>
       <div class="zoom-ctl">
         <button id="z-in" aria-label="הגדל">${ic('plus')}</button>
         <button id="z-out" aria-label="הקטן">${ic('minus')}</button>
         <button id="z-reset" aria-label="איפוס תצוגה">${ic('reset')}</button>
-      </div>
+      </div>`}
     </section>`;
+  }
   if(App.tab==='list')   return `<section class="panel scroll" id="list-panel"></section>`;
   if(App.tab==='search') return `<section class="panel scroll" id="search-panel"></section>`;
   return `<section class="panel scroll" id="more-panel"></section>`;
@@ -819,6 +856,7 @@ function backupChip(){
 }
 
 function renderCarMap(){
+  if(App.tab==='map' && mapView()==='zones'){ renderZonesMap(); return; }
   const box=document.getElementById('car-map'); if(!box) return;
   const selTop = viewLoc && viewCurrentId ? getPath(Store.state.locations,viewCurrentId)[0]?.id : null;
   const dots=Store.state.locations.map(l=>{
@@ -838,6 +876,38 @@ function renderCarMap(){
       d.querySelector('.dot-edit').addEventListener('click', e=>{ e.stopPropagation(); openEditDialog(d.dataset.id); });
     }
   });
+}
+
+const ZONE_SIZE_WEIGHT = {s:1, m:1.6, l:2.4};
+function zoneWeight(l){
+  const sz=l.zone&&l.zone.size;
+  return ZONE_SIZE_WEIGHT[sz] || Math.min(3, Math.max(1, Math.sqrt(countItems(l))/2));
+}
+function zoneCellHtml(l, selTop){
+  const kids=(l.children||[]).slice(0,9);
+  return `<button class="zcell${l.id===selTop?' sel':''}" data-id="${l.id}" style="flex-grow:${zoneWeight(l).toFixed(2)};${l.color?`--dot:${l.color}`:''}" aria-label="${esc(l.name)}">
+      <span class="zc-title">${l.icon?esc(l.icon)+' ':''}${esc(l.name)}</span><span class="zc-count">${countItems(l)}</span>
+      ${kids.length?`<span class="zc-grid">${kids.map(()=>'<i></i>').join('')}</span>`:''}
+    </button>`;
+}
+// Schematic "rows × sides" map of the cabin and cargo area (no engine bay). Driver is on the left.
+function renderZonesMap(){
+  const box=document.getElementById('zones-map'); if(!box) return;
+  if(ensureZones(Store.state)) Store.save();
+  const rows=Store.state.meta.zoneRows, locs=Store.state.locations;
+  const selTop = viewLoc && viewCurrentId ? getPath(locs,viewCurrentId)[0]?.id : null;
+  const rowsHtml=rows.map(r=>{
+    const cells=locs.filter(l=>l.zone.row===r.id)
+      .map((l,i)=>({l,i})).sort((a,b)=>ZONE_SIDES.indexOf(a.l.zone.side)-ZONE_SIDES.indexOf(b.l.zone.side) || a.i-b.i).map(x=>x.l);
+    if(!cells.length && !App.editMode) return '';
+    const grow=cells.length ? Math.max(...cells.map(zoneWeight)) : 1;
+    return `<div class="zrow" data-row="${esc(r.id)}" style="flex-grow:${grow.toFixed(2)}">
+        ${App.editMode?`<button class="zrow-name" data-rowname="${esc(r.id)}">${esc(r.name)}</button>`:''}
+        <div class="zrow-cells">${cells.map(l=>zoneCellHtml(l, selTop)).join('')}</div>
+      </div>`;
+  }).join('');
+  box.innerHTML=`<div class="zones-car"><div class="zwind"></div>${rowsHtml}</div>`;
+  box.querySelectorAll('.zcell').forEach(c=>c.addEventListener('click', ()=>openLocationView(c.dataset.id)));
 }
 
 function carSvg(){
@@ -1127,6 +1197,10 @@ function animateMapTo(z, cx, cy){
   setTimeout(()=>{ cm.style.transition=''; }, 300);
 }
 function wireMap(){
+  document.querySelectorAll('#view-seg [data-view]').forEach(b=>b.addEventListener('click', ()=>{
+    if(mapView()===b.dataset.view) return;
+    UiPref.set({view:b.dataset.view}); renderApp();
+  }));
   const vp=document.getElementById('viewport'); if(!vp) return;
   const rect=()=>vp.getBoundingClientRect();
   document.getElementById('z-in').onclick=()=>{ const r=rect(); animateMapTo(mapZoom*1.6, r.width/2, r.height/2); };
@@ -2084,7 +2158,7 @@ function runSelfTests(){
 
   // pinch that ends one finger at a time must not leave the map stuck in "pinching" (blocks pin dragging)
   (function(){
-    const savedTab=App.tab; renderApp();
+    const savedTab=App.tab, savedPref=localStorage.getItem(UI_KEY); App.tab='map'; UiPref.set({view:'drawing'}); renderApp();
     const vp=document.getElementById('viewport');
     if(vp && typeof Touch==='function' && typeof TouchEvent==='function'){
       const T=(id,x,y)=>new Touch({identifier:id,target:vp,clientX:x,clientY:y});
@@ -2096,6 +2170,7 @@ function runSelfTests(){
       assert('map: new one-finger touch clears a stuck pinch', mapGesture.pinching===false);
     } else assert('map: touch events available for pinch test', true);
     mapGesture.pinching=false; mapGesture.blockClickUntil=0; App.tab=savedTab;
+    if(savedPref===null) localStorage.removeItem(UI_KEY); else localStorage.setItem(UI_KEY,savedPref);
   })();
 
   // zones: data model, migration, guessing between views
@@ -2125,6 +2200,42 @@ function runSelfTests(){
     Store.replaceFromImport({version:1,meta:{},locations:[{id:'a',name:'מושב נוסע',x:.6,y:.5,children:[],items:[]}]});
     assert('zones: import of legacy backup assigns zones', Store.state.locations[0].zone && Store.state.locations[0].zone.row==='front');
     Store.state=saved;
+  })();
+
+  // zones view: rendering + drawing/zones toggle
+  (function(){
+    const savedPref=localStorage.getItem(UI_KEY), savedTab=App.tab, savedEdit=App.editMode;
+    const mkL=(id,name,row,side,extra)=>Object.assign({id,name,category:'כללי',x:.5,y:.5,icon:'',color:'',children:[],items:[],zone:{row,side,size:'auto'}},extra||{});
+    const fresh=locs=>{ Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS)},locations:locs}; };
+    fresh([mkL('fp','נוסע','front','passenger'),mkL('fd','נהג','front','driver'),mkL('c1','מטען','cargo','center')]);
+    App.tab='map'; App.editMode=false; UiPref.set({view:'drawing'}); renderApp();
+    document.querySelector('#view-seg [data-view="zones"]').click();
+    const ok1=!!document.querySelector('.zones-car') && !document.querySelector('#viewport .dot') && UiPref.get().view==='zones' && !document.getElementById('z-in');
+    document.querySelector('#view-seg [data-view="drawing"]').click();
+    assert('zones: toggle switches view and persists', ok1 && !!document.querySelector('#car-map .dot') && UiPref.get().view==='drawing');
+    UiPref.set({view:'zones'}); renderApp();
+    const rowsShown=[...document.querySelectorAll('.zrow')];
+    const namesVisible=[...document.querySelectorAll('.zrow-name')].filter(n=>n.offsetParent!==null).length;
+    assert('zones: empty rows hidden in normal mode', rowsShown.length===2 && namesVisible===0, rowsShown.length+' rows, '+namesVisible+' names');
+    const dl=document.querySelector('.zcell[data-id="fd"]').getBoundingClientRect().left, pl=document.querySelector('.zcell[data-id="fp"]').getBoundingClientRect().left;
+    assert('zones: driver cell left of passenger', dl<pl, dl+' vs '+pl);
+    fresh([mkL('p','P','rear','passenger'),mkL('d','D','rear','driver'),mkL('c','C','rear','center')]); renderApp();
+    assert('zones: order inside row is driver, center, passenger', [...document.querySelectorAll('.zrow[data-row="rear"] .zcell')].map(e=>e.dataset.id).join()==='d,c,p');
+    const kids=n=>Array.from({length:n},(_,i)=>({id:'k'+n+'_'+i,name:'k'+i,category:'',x:0,y:0,children:[],items:[]}));
+    fresh([mkL('g9','G9','drawer','center',{children:kids(9)}),mkL('g12','G12','cargo','center',{children:kids(12)})]); renderApp();
+    assert('zones: children shown as mini grid', document.querySelectorAll('.zcell[data-id="g9"] .zc-grid i').length===9 && document.querySelectorAll('.zcell[data-id="g12"] .zc-grid i').length===9);
+    document.querySelector('.zcell[data-id="g9"]').click();
+    assert('zones: tap opens location', viewCurrentId==='g9');
+    closeSheetOf(viewLoc); viewLoc=null; viewCurrentId=null;
+    fresh(['a','b','c','d','e'].map((id,i)=>mkL(id,'מיקום '+id,'cargo',ZONE_SIDES[i%3]))); renderApp();
+    const hs=[...document.querySelectorAll('.zcell')].map(e=>e.offsetHeight);
+    assert('zones: dense row keeps min tap size', hs.length===5 && hs.every(h=>h>=44), hs.join());
+    App.editMode=true; renderApp();
+    document.querySelector('#view-seg [data-view="drawing"]').click();
+    document.querySelector('#view-seg [data-view="zones"]').click();
+    assert('zones: edit mode kept across toggle', App.editMode===true);
+    if(savedPref===null) localStorage.removeItem(UI_KEY); else localStorage.setItem(UI_KEY,savedPref);
+    App.tab=savedTab; App.editMode=savedEdit;
   })();
 
   // item photos: pure helpers + editor markup
