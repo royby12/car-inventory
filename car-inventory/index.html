@@ -110,11 +110,12 @@
   .zrow{display:flex;flex-direction:column;gap:3px;min-height:52px;flex-shrink:0}
   .zrow-name{font-size:11px;font-weight:700;color:var(--label2);direction:rtl;text-align:center;padding:2px 0}
   .zrow-cells{flex:1;display:flex;gap:6px;direction:ltr}
-  .zcell{flex:1 1 0;min-width:0;min-height:46px;position:relative;direction:rtl;text-align:right;background:var(--card);border-radius:12px;
+  .zcells{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:6px;direction:ltr}
+  .zcell{flex:1 1 92px;min-width:92px;min-height:52px;position:relative;direction:rtl;text-align:right;background:var(--card);border-radius:12px;
     border:1.5px solid transparent;box-shadow:0 1px 2px rgba(0,0,0,.08);padding:7px 8px 30px;display:flex;flex-direction:column;gap:4px;color:var(--label)}
   .zcell:active{filter:brightness(.95)}
   .zcell.sel{border-color:var(--tint);box-shadow:0 0 0 3px color-mix(in srgb,var(--tint) 25%,transparent)}
-  .zc-title{font-size:13px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .zc-title{font-size:13px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word}
   .zc-count{position:absolute;bottom:6px;left:6px;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--dot,var(--tint));color:#fff;
     font-size:11.5px;font-weight:700;display:grid;place-items:center}
   .zplus{flex:0 0 26px;min-height:46px;border:1.5px dashed var(--label3);border-radius:12px;color:var(--label2);font-size:18px;font-weight:700;display:grid;place-items:center}
@@ -126,8 +127,10 @@
   .seg-pick{display:flex;gap:6px}
   .seg-pick button{flex:1;height:34px;border-radius:9px;background:var(--fill);font-size:14px;font-weight:600;color:var(--label)}
   .seg-pick button.on{background:var(--tint);color:#fff}
-  .zc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:auto;margin-left:28px}
-  .zc-grid i{height:12px;border-radius:3px;background:var(--fill)}
+  .zc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:4px;margin-top:4px}
+  .zc-grid i{font-style:normal;min-height:30px;border-radius:7px;background:var(--fill);padding:3px 5px;display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:0}
+  .zc-grid i b{font-size:10.5px;font-weight:600;line-height:1.15;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:var(--label)}
+  .zc-grid i span{font-size:10px;color:var(--label2)}
   .car-stage{position:relative;height:min(96%,860px);aspect-ratio:360/760;width:auto;max-width:100%}
   .car-svg{width:100%;height:100%;display:block;filter:drop-shadow(0 18px 30px rgba(0,0,0,.28))}
   .car-stage.editing{outline:2px dashed var(--orange);outline-offset:8px;border-radius:44px}
@@ -899,7 +902,7 @@ function zoneCellHtml(l, selTop){
   const kids=(l.children||[]).slice(0,9);
   return `<button class="zcell${l.id===selTop?' sel':''}" data-id="${l.id}" style="flex-grow:${zoneWeight(l).toFixed(2)};${l.color?`--dot:${l.color}`:''}" aria-label="${esc(l.name)}">
       <span class="zc-title">${l.icon?esc(l.icon)+' ':''}${esc(l.name)}</span><span class="zc-count">${countItems(l)}</span>
-      ${kids.length?`<span class="zc-grid">${kids.map(()=>'<i></i>').join('')}</span>`:''}
+      ${kids.length?`<span class="zc-grid">${kids.map(k=>`<i><b>${k.icon?esc(k.icon)+' ':''}${esc(k.name)}</b><span>${countItems(k)}</span></i>`).join('')}</span>`:''}
       ${App.editMode?'<span class="zc-edit" role="button" aria-label="עריכת מיקום">✎</span>':''}
     </button>`;
 }
@@ -913,11 +916,11 @@ function renderZonesMap(){
     const cells=locs.filter(l=>l.zone.row===r.id)
       .map((l,i)=>({l,i})).sort((a,b)=>ZONE_SIDES.indexOf(a.l.zone.side)-ZONE_SIDES.indexOf(b.l.zone.side) || a.i-b.i).map(x=>x.l);
     if(!cells.length && !App.editMode) return '';
-    const grow=cells.length ? Math.max(...cells.map(zoneWeight)) : 1;
+    const grow=cells.some(l=>(l.children||[]).length) ? 1.6 : 1;   // rows share the height evenly; a row with a compartment grid gets a bit more
     const plus=(side,mid)=>`<button class="zplus${mid?' mid':''}" data-row="${esc(r.id)}" data-side="${side}" aria-label="מיקום חדש: ${esc(r.name)}, צד ${ZONE_SIDE_LABEL[side]}">＋</button>`;
     const inner = App.editMode
-      ? plus('driver') + (cells.length ? cells.map(l=>zoneCellHtml(l, selTop)).join('') : plus('center',true)) + plus('passenger')
-      : cells.map(l=>zoneCellHtml(l, selTop)).join('');
+      ? plus('driver') + (cells.length ? `<div class="zcells">${cells.map(l=>zoneCellHtml(l, selTop)).join('')}</div>` : plus('center',true)) + plus('passenger')
+      : `<div class="zcells">${cells.map(l=>zoneCellHtml(l, selTop)).join('')}</div>`;
     return `<div class="zrow" data-row="${esc(r.id)}" style="flex-grow:${grow.toFixed(2)}">
         ${App.editMode?`<button class="zrow-name" data-rowname="${esc(r.id)}">${esc(r.name)}</button>`:''}
         <div class="zrow-cells">${inner}</div>
@@ -2346,6 +2349,13 @@ function runSelfTests(){
     fresh(['a','b','c','d','e'].map((id,i)=>mkL(id,'מיקום '+id,'cargo',ZONE_SIDES[i%3]))); renderApp();
     const hs=[...document.querySelectorAll('.zcell')].map(e=>e.offsetHeight);
     assert('zones: dense row keeps min tap size', hs.length===5 && hs.every(h=>h>=44), hs.join());
+    fresh(['a','b','c','d','e','f','g'].map((id,i)=>mkL(id,'תאי צד בתא מטען '+id,'cargo',ZONE_SIDES[i%3]))); renderApp();
+    const cs=[...document.querySelectorAll('.zrow[data-row="cargo"] .zcell')];
+    const ws=cs.map(e=>Math.round(e.getBoundingClientRect().width)), tops=new Set(cs.map(e=>Math.round(e.getBoundingClientRect().top)));
+    assert('zones: crowded row wraps and keeps cells readable', ws.every(w=>w>=84) && tops.size>=2, ws.join()+' / lines '+tops.size);
+    fresh([mkL('dw','מגירה','drawer','center',{children:[{id:'k1',name:'תא ימין עליון',category:'',x:0,y:0,children:[],items:[{id:'i1',name:'a',qty:1},{id:'i2',name:'b',qty:1}]}]})]); renderApp();
+    const tile=document.querySelector('.zcell[data-id="dw"] .zc-grid i');
+    assert('zones: drawer compartments show their names and counts', tile && tile.textContent.includes('תא ימין עליון') && tile.textContent.includes('2'), tile&&tile.textContent);
     App.editMode=true; renderApp();
     document.querySelector('#view-seg [data-view="drawing"]').click();
     document.querySelector('#view-seg [data-view="zones"]').click();
