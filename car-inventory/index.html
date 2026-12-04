@@ -656,6 +656,25 @@ function hydratePhotos(root){
     if(u) img.src=u; else img.closest('.it-thumb,.ph-box')?.classList.add('missing');
   });
 }
+// Image from the clipboard (iOS shows its "Paste" bubble first). null = no image, 'denied' = user dismissed.
+async function readClipboardImage(){
+  if(!navigator.clipboard || !navigator.clipboard.read){ alert('הדפדפן לא מאפשר קריאה מהלוח. נסו לחיצה ארוכה על שדה ההערה ← הדבקה.'); return 'denied'; }
+  let items;
+  try{ items=await navigator.clipboard.read(); }catch(e){ return e && e.name==='NotAllowedError' ? 'denied' : null; }
+  for(const it of items){
+    const t=it.types.find(x=>x.startsWith('image/'));
+    if(t) return it.getType(t);
+  }
+  return null;
+}
+let activePhotoSaver=null;
+// A pasted image (⌘V, or long-press → Paste in a text field) goes to the item that is open for editing.
+document.addEventListener('paste', e=>{
+  if(!activePhotoSaver || !viewLoc || !viewOpenItem) return;
+  const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));
+  if(!f) return;
+  e.preventDefault(); activePhotoSaver(f);
+});
 function openPhotoViewer(id){
   const v=document.createElement('div'); v.className='photo-viewer';
   v.innerHTML=`<img data-photo="${esc(id)}" alt=""><button class="pv-close" aria-label="סגירה">${ic('x')}</button>`;
@@ -694,6 +713,7 @@ const ICONS = {
   cloud:'<path d="M7 18.5h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 10 4.25 4.25 0 0 0 7 18.5z"/><path d="M12 11.5v5M9.8 13.7 12 11.5l2.2 2.2"/>',
   restore:'<path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 19.5h14"/>',
   move:'<path d="M19 12H5M9 8l-4 4 4 4"/>',
+  paste:'<rect x="6" y="4.5" width="12" height="16" rx="2"/><path d="M9.5 4.5V3.8A.8.8 0 0 1 10.3 3h3.4a.8.8 0 0 1 .8.8v.7M9 11h6M9 15h4"/>',
   camera:'<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.4"/>',
   trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>'
 };
@@ -1060,6 +1080,7 @@ function wireMap(){
       g={mode:'pinch', d:dist(a,b)||1, zoom:mapZoom, tx:mapTx, ty:mapTy, mx:m.x, my:m.y};
       mapGesture.pinching=true; e.preventDefault();
     } else if(e.touches.length===1){
+      mapGesture.pinching=false;   // a fresh one-finger touch is never part of a pinch
       const t=e.touches[0], onDot=!!e.target.closest('.dot');
       g = (App.editMode && onDot) ? null      // edit mode: one finger on a pin drags the pin
         : {mode:'pan', x:t.clientX, y:t.clientY, tx:mapTx, ty:mapTy, moved:false, onDot};
@@ -1087,7 +1108,12 @@ function wireMap(){
   const end=e=>{
     if(!g) return;
     if(g.mode==='pinch'){
-      if(e.touches.length===1){ const t=e.touches[0]; g={mode:'pan', x:t.clientX, y:t.clientY, tx:mapTx, ty:mapTy, moved:true}; return; }
+      if(e.touches.length===1){   // one finger lifted first: the pinch is over, keep panning with the other
+        const t=e.touches[0]; mapGesture.pinching=false; mapGesture.blockClickUntil=Date.now()+400;
+        g={mode:'pan', x:t.clientX, y:t.clientY, tx:mapTx, ty:mapTy, moved:true};
+        if(mapZoom<MIN_ZOOM) animateMapTo(MIN_ZOOM);
+        return;
+      }
       if(e.touches.length===0){
         mapGesture.pinching=false; mapGesture.blockClickUntil=Date.now()+400; g=null;
         if(mapZoom<MIN_ZOOM) animateMapTo(MIN_ZOOM);    // snap back from the rubber-band
@@ -1283,8 +1309,8 @@ function itemRowHtml(it){
       <div class="it-edit-row"><span>הערה</span><input type="text" class="it-note" placeholder="הוסיפו הערה" value="${esc(it.note||'')}"></div>
       <div class="it-edit-row"><span>תמונה</span>
         ${it.photo?`<button class="ph-box" data-ph-view aria-label="הצגת התמונה"><img data-photo="${esc(it.photo)}" alt=""></button>
-          <div class="ph-acts"><button class="chip-btn" data-ph-add>${ic('camera')} החלפה</button><button class="chip-btn danger" data-ph-del>הסרה</button></div>`
-        :`<button class="chip-btn" data-ph-add>${ic('camera')} הוספת תמונה</button>`}
+          <div class="ph-acts"><button class="chip-btn" data-ph-add>${ic('camera')} החלפה</button><button class="chip-btn" data-ph-paste>${ic('paste')} הדבקה</button><button class="chip-btn danger" data-ph-del>הסרה</button></div>`
+        :`<div class="ph-acts"><button class="chip-btn" data-ph-add>${ic('camera')} הוספת תמונה</button><button class="chip-btn" data-ph-paste>${ic('paste')} הדבקה</button></div>`}
         <input type="file" accept="image/*" class="ph-file" hidden></div>
       <div class="it-edit-acts">
         <button class="chip-btn" data-move-one>${ic('move')} העברה</button>
@@ -1351,7 +1377,7 @@ function renderViewBody(){
 }
 
 function wireView(locId){
-  hydratePhotos(viewLoc);
+  hydratePhotos(viewLoc); activePhotoSaver=null;
   const m=viewLoc;
   const loc=()=>findLocation(Store.state.locations,locId);
   const getItem=(itemId)=>loc().items.find(i=>i.id===itemId);
@@ -1408,14 +1434,21 @@ function wireView(locId){
     row.querySelectorAll('.it-name-in,.it-note').forEach(inp=>inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); inp.blur(); } }));
     const phFile=row.querySelector('.ph-file');
     row.querySelector('[data-ph-add]').addEventListener('click', ()=>phFile.click());
-    phFile.addEventListener('change', async ()=>{
-      const f=phFile.files[0]; phFile.value=''; if(!f) return;
+    const savePhoto=async f=>{
       try{
         const blob=await compressPhoto(f), id=uid('ph'), old=getItem(itemId)?.photo;
         await Photos.put(id, blob);
         Store.mutate(()=>{ getItem(itemId).photo=id; });
         if(old) Photos.del(old).catch(()=>{});
       }catch(e){ alert('לא הצלחתי לשמור את התמונה.'); }
+    };
+    activePhotoSaver=savePhoto;   // target of a ⌘V / long-press paste while this item is open
+    phFile.addEventListener('change', ()=>{ const f=phFile.files[0]; phFile.value=''; if(f) savePhoto(f); });
+    row.querySelector('[data-ph-paste]').addEventListener('click', async ()=>{
+      const img=await readClipboardImage();
+      if(img==='denied') return;
+      if(!img){ alert('אין תמונה בלוח. העתיקו תמונה (למשל מ"תמונות" או מ-Safari) ונסו שוב.'); return; }
+      savePhoto(img);
     });
     const phView=row.querySelector('[data-ph-view]');
     if(phView) phView.addEventListener('click', ()=>openPhotoViewer(getItem(itemId).photo));
@@ -1982,6 +2015,22 @@ function runSelfTests(){
     closeSheetOf(viewLoc); viewLoc=savedViewLoc; viewCurrentId=savedViewId; viewOpenItem=savedOpen;
   })();
 
+  // pinch that ends one finger at a time must not leave the map stuck in "pinching" (blocks pin dragging)
+  (function(){
+    const savedTab=App.tab; renderApp();
+    const vp=document.getElementById('viewport');
+    if(vp && typeof Touch==='function' && typeof TouchEvent==='function'){
+      const T=(id,x,y)=>new Touch({identifier:id,target:vp,clientX:x,clientY:y});
+      const fire=(type,touches,changed)=>vp.dispatchEvent(new TouchEvent(type,{touches,changedTouches:changed,targetTouches:touches,bubbles:true,cancelable:true}));
+      const a=T(1,150,400), b=T(2,250,500);
+      fire('touchstart',[a,b],[a,b]); fire('touchend',[a],[b]); fire('touchend',[],[a]);
+      assert('map: pinch released finger-by-finger clears pinching', mapGesture.pinching===false);
+      mapGesture.pinching=true; fire('touchstart',[a],[a]); fire('touchend',[],[a]);
+      assert('map: new one-finger touch clears a stuck pinch', mapGesture.pinching===false);
+    } else assert('map: touch events available for pinch test', true);
+    mapGesture.pinching=false; mapGesture.blockClickUntil=0; App.tab=savedTab;
+  })();
+
   // item photos: pure helpers + editor markup
   (function(){
     const st={locations:[{id:'p',items:[{id:'x',photo:'ph_1'},{id:'y'}],children:[{id:'pc',items:[{id:'z',photo:'ph_2'}]}]}]};
@@ -1999,6 +2048,7 @@ function runSelfTests(){
     viewOpenItem='qb'; renderViewBody();
     const ed=viewLoc.querySelector('.item[data-id="qb"] .it-edit');
     assert('photos: editor offers add photo', !!ed.querySelector('[data-ph-add]') && !ed.querySelector('[data-ph-del]'));
+    assert('photos: editor offers paste', !!ed.querySelector('[data-ph-paste]') && typeof activePhotoSaver==='function');
     viewOpenItem='qa'; renderViewBody();
     const ed2=viewLoc.querySelector('.item[data-id="qa"] .it-edit');
     assert('photos: editor offers replace/remove', !!ed2.querySelector('[data-ph-view]') && !!ed2.querySelector('[data-ph-del]'));
