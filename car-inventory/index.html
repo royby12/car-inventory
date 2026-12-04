@@ -247,7 +247,7 @@
   .it-qty{width:44px;height:34px;border:0;background:none;text-align:center;font-size:16px;font-weight:600;-moz-appearance:textfield;
     border-inline:.5px solid var(--sep)}
   .it-qty::-webkit-inner-spin-button,.it-qty::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
-  .it-note{flex:1;min-width:0;height:36px;border:0;border-radius:9px;background:var(--fill);padding:0 10px;font-size:15px;outline:none}
+  .it-note,.it-name-in{flex:1;min-width:0;height:36px;border:0;border-radius:9px;background:var(--fill);padding:0 10px;font-size:15px;outline:none}
   .it-edit-acts{display:flex;gap:8px}
   .chip-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:99px;background:var(--fill);font-size:14px;font-weight:600;color:var(--tint)}
   .chip-btn.danger{color:var(--red)}
@@ -1199,6 +1199,7 @@ function itemRowHtml(it){
       ${qty>1?`<span class="it-qty-badge">×${qty}</span>`:''}
     </div>
     ${open?`<div class="it-edit">
+      <div class="it-edit-row"><span>שם</span><input type="text" class="it-name-in" value="${esc(it.name)}" enterkeyhint="done" autocomplete="off" aria-label="שם הפריט"></div>
       <div class="it-edit-row"><span>כמות</span>
         <div class="stepper"><button data-dec aria-label="פחות">${ic('minus')}</button><input type="number" class="it-qty" min="1" inputmode="numeric" value="${qty}"><button data-inc aria-label="יותר">${ic('plus')}</button></div></div>
       <div class="it-edit-row"><span>הערה</span><input type="text" class="it-note" placeholder="הוסיפו הערה" value="${esc(it.note||'')}"></div>
@@ -1313,6 +1314,13 @@ function wireView(locId){
     row.querySelector('[data-inc]').addEventListener('click', ()=>setQty((getItem(itemId).qty||1)+1));
     qtyIn.addEventListener('change', e=>setQty(e.target.value));
     row.querySelector('.it-note').addEventListener('change', e=>Store.mutate(()=>{ getItem(itemId).note=e.target.value.trim(); }));
+    const nameIn=row.querySelector('.it-name-in');
+    nameIn.addEventListener('change', e=>{
+      const v=e.target.value.trim();
+      if(!v || v===getItem(itemId).name){ e.target.value=getItem(itemId).name; return; }
+      Store.mutate(()=>{ getItem(itemId).name=v; });
+    });
+    row.querySelectorAll('.it-name-in,.it-note').forEach(inp=>inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); inp.blur(); } }));
     row.querySelector('[data-move-one]').addEventListener('click', ()=>openMoveModal(locId,[itemId]));
     row.querySelector('[data-del-one]').addEventListener('click', ()=>{
       confirmDialog(`למחוק את "${getItem(itemId).name}"?`,{danger:true,okText:'מחיקה'}).then(ok=>{
@@ -1834,6 +1842,23 @@ function runSelfTests(){
     dlg2.querySelector('#lm-create').click();
     assert('create-top: new category persisted', Store.state.locations.some(l=>l.name==='ערכת עזרה' && l.category==='חירום'));
     dlg2.remove(); App.editMode=savedEdit2;
+  })();
+
+  // rename an item through the inline item editor
+  (function(){
+    const savedViewLoc=viewLoc, savedViewId=viewCurrentId, savedOpen=viewOpenItem;
+    Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION},locations:[
+      {id:'r',name:'R',category:'כללי',x:.5,y:.5,icon:'',color:'',children:[],items:[{id:'ri',name:'פנס',qty:1,note:''}]}
+    ]};
+    openLocationView('r'); viewOpenItem='ri'; renderViewBody();
+    const inp=viewLoc.querySelector('.item[data-id="ri"] .it-name-in');
+    assert('rename: name field shown in item editor', !!inp && inp.value==='פנס');
+    inp.value='  פנס ראש  '; inp.dispatchEvent(new Event('change'));
+    assert('rename: new name saved (trimmed)', findLocation(Store.state.locations,'r').items[0].name==='פנס ראש');
+    const inp2=viewLoc.querySelector('.item[data-id="ri"] .it-name-in');
+    inp2.value='   '; inp2.dispatchEvent(new Event('change'));
+    assert('rename: empty name rejected', findLocation(Store.state.locations,'r').items[0].name==='פנס ראש' && inp2.value==='פנס ראש');
+    closeSheetOf(viewLoc); viewLoc=savedViewLoc; viewCurrentId=savedViewId; viewOpenItem=savedOpen;
   })();
 
   if(original===null) localStorage.removeItem(STORAGE_KEY); else localStorage.setItem(STORAGE_KEY, original);
