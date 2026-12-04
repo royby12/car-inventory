@@ -473,6 +473,7 @@ function splitLocation(locations, id, newName, itemIds){
   const nl={id:uid('loc'), name:newName||('עותק של '+loc.name), category:loc.category,
     x:Math.min(0.97,(loc.x||0.5)+0.06), y:Math.min(0.97,(loc.y||0.5)+0.06),
     icon:loc.icon||'', color:loc.color||'', children:[], items:moving};
+  if(parent===locations && loc.zone) nl.zone={...loc.zone};      // zones view: the new sibling sits in the same row/side
   parent.splice(idx+1,0,nl);
   return nl;
 }
@@ -494,6 +495,7 @@ function promoteLocation(locations, id){
     c.x=Math.min(0.95,Math.max(0.05,(parent.x||0.5)+0.06*(k+1)));
     c.y=Math.min(0.95,Math.max(0.05,(parent.y||0.5)+0.06*(k+1)));
     if(!c.icon) c.icon='📍';
+    if(grandArr===locations && parent.zone) c.zone={...parent.zone};   // zones view: stay in the parent's row/side
   });
   grandArr.splice(parentIdx+1,0,...toPromote);
   return toPromote;
@@ -514,6 +516,7 @@ function nestLocation(locations, sourceId, targetId){
   source.x=Math.min(0.95,Math.max(0.05,(target.x||0.5)+0.05));   // sit near the new parent on the map
   source.y=Math.min(0.95,Math.max(0.05,(target.y||0.5)+0.05));
   if(!source.icon) source.icon='📁';
+  delete source.zone;                                               // zones are for top-level locations only
   return source;
 }
 
@@ -2051,6 +2054,9 @@ function runSelfTests(){
   const original=localStorage.getItem(STORAGE_KEY);
   const savedState=Store.state;                 // preserve live state
   const originalBackup=localStorage.getItem(BACKUP_KEY);
+  const originalUi=localStorage.getItem(UI_KEY), savedTab=App.tab, savedEdit=App.editMode;
+  // try/finally: even if a test throws, the real inventory in localStorage is put back.
+  try{
   Store.reset(SEED); Store.load();
   assert('store loads seed version 1', Store.state.version===1, 'version mismatch');
   assert('uid is unique', uid('x')!==uid('x'), 'uids collided');
@@ -2406,6 +2412,24 @@ function runSelfTests(){
     App.tab=savedTab; App.editMode=savedEdit;
   })();
 
+  // zones: promote / split / nest keep locations in the parent's row
+  (function(){
+    const L=(id,extra)=>Object.assign({id,name:id,category:'',x:.5,y:.868,icon:'',color:'',children:[],items:[]},extra||{});
+    const st={meta:{zoneRows:deepClone(DEFAULT_ZONE_ROWS)},locations:[
+      L('dr',{zone:{row:'drawer',side:'center',size:'auto'},children:[L('d1'),L('d2'),L('d3')]}),
+      L('ce',{y:.595,zone:{row:'ceiling',side:'passenger',size:'l'},items:[{id:'it1',name:'x',qty:1}]})]};
+    promoteLocation(st.locations,'d1');
+    const d1=st.locations.find(l=>l.id==='d1');
+    assert('zones: promoted sub-location stays in the parent\'s row', d1 && d1.zone && d1.zone.row==='drawer' && d1.zone.side==='center', JSON.stringify(d1&&d1.zone));
+    const nl=splitLocation(st.locations,'ce','חצי',['it1']);
+    assert('zones: split sibling stays in the original row', nl.zone && nl.zone.row==='ceiling' && nl.zone.side==='passenger' && nl.zone!==st.locations.find(l=>l.id==='ce').zone);
+    nestLocation(st.locations,'ce','dr');
+    const ce=findLocation(st.locations,'ce');
+    assert('zones: nested location drops its zone (top-level only)', !('zone' in ce));
+    const sub=splitLocation(st.locations,'d2','חצי2',[]);
+    assert('zones: split of a sub-location gets no zone', !('zone' in sub));
+  })();
+
   // item photos: pure helpers + editor markup
   (function(){
     const st={locations:[{id:'p',items:[{id:'x',photo:'ph_1'},{id:'y'}],children:[{id:'pc',items:[{id:'z',photo:'ph_2'}]}]}]};
@@ -2430,9 +2454,16 @@ function runSelfTests(){
     closeSheetOf(viewLoc); viewLoc=savedViewLoc; viewCurrentId=savedViewId; viewOpenItem=savedOpen;
   })();
 
-  if(original===null) localStorage.removeItem(STORAGE_KEY); else localStorage.setItem(STORAGE_KEY, original);
-  if(originalBackup===null) localStorage.removeItem(BACKUP_KEY); else localStorage.setItem(BACKUP_KEY, originalBackup);
-  Store.state=savedState;                        // restore live state (never clobber real data)
+  }catch(err){
+    assert('self-tests: suite threw', false, String(err && err.stack || err));
+  }finally{
+    if(original===null) localStorage.removeItem(STORAGE_KEY); else localStorage.setItem(STORAGE_KEY, original);
+    if(originalBackup===null) localStorage.removeItem(BACKUP_KEY); else localStorage.setItem(BACKUP_KEY, originalBackup);
+    if(originalUi===null) localStorage.removeItem(UI_KEY); else localStorage.setItem(UI_KEY, originalUi);
+    Store.state=savedState;                        // restore live state (never clobber real data)
+    App.tab=savedTab; App.editMode=savedEdit;
+    document.querySelectorAll('.modal-backdrop').forEach(x=>x.remove()); viewLoc=null; viewCurrentId=null;
+  }
   const pass=__testResults.filter(r=>r.ok).length;
   return {pass, fail:__testResults.length-pass, results:__testResults.slice()};
 }
