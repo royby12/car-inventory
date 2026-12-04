@@ -567,7 +567,8 @@ const Store = {
     try{ const raw=localStorage.getItem(STORAGE_KEY); this.state = raw ? JSON.parse(raw) : deepClone(SEED); }
     catch(e){ this.state = deepClone(SEED); }
     if(!this.state || this.state.version!==1) this.state = deepClone(SEED);
-    if(migrateCarLayout(this.state)) this.save();   // one-time: pins → Forester SK drawing
+    const a=migrateCarLayout(this.state), b=migrateZones(this.state);   // one-time: pins → Forester SK drawing; zones
+    if(a||b) this.save();
   },
   async init(){
     this.load();
@@ -580,7 +581,7 @@ const Store = {
   },
   mutate(fn){ fn(this.state); this.save(); Backup.noteEdit(); this._emit(); },
   reset(seed){ this.state = deepClone(seed); this.save(); this._emit(); },
-  replaceFromImport(obj){ delete obj._rev; migrateCarLayout(obj); this.reset(obj); },
+  replaceFromImport(obj){ delete obj._rev; migrateCarLayout(obj); migrateZones(obj); this.reset(obj); },
   subscribe(fn){ this._subs.push(fn); },
   _emit(){ this._subs.forEach(f=>f(this.state)); }
 };
@@ -1010,6 +1011,72 @@ function migrateCarLayout(state){
     if(p){ l.x=p.x; l.y=p.y; } else if(typeof l.y==='number'){ l.y=Math.min(.97,Math.max(.03,remapY(l.y))); }
   });
   state.meta.carLayout=CAR_LAYOUT_VERSION;
+  return true;
+}
+
+/* ---------- Zones view: rows (front → back) × sides (driver | center | passenger) ----------
+   Independent of the drawing's x/y: each top-level location also has zone={row,side,size}.
+   Rows live in state.meta.zoneRows so the user can rename/reorder/add them. */
+const ZONE_SIDES = ['driver','center','passenger'];
+const DEFAULT_ZONE_ROWS = [
+  {id:'dash',name:'לוח מחוונים'}, {id:'front',name:'מושבים קדמיים'}, {id:'ffeet',name:'רגליים קדמי'},
+  {id:'ceiling',name:'תקרה (מבפנים)'}, {id:'rear',name:'ספסל אחורי'}, {id:'rfeet',name:'רגליים אחורי'},
+  {id:'cargo',name:'תא מטען'}, {id:'drawer',name:'מגירה'}, {id:'under',name:'מתחת לרצפה'}, {id:'roof',name:'גג חיצוני'}
+];
+const ZONE_ROW_Y = {dash:.40, front:.495, ffeet:.53, ceiling:.595, rear:.66, rfeet:.70, cargo:.79, drawer:.868, under:.90, roof:.50};
+const ZONE_BY_NAME = {
+  'מושב נהג':{row:'front',side:'driver'}, 'מושב נוסע':{row:'front',side:'passenger'},
+  'פנים הרכב - תפזורת':{row:'rear',side:'center'}, 'רשת תקרה':{row:'ceiling',side:'center'},
+  'תא מטען (מרכזי)':{row:'cargo',side:'center'}, 'חלונות תא מטען':{row:'cargo',side:'center'},
+  'תאי צד בתא מטען':{row:'cargo',side:'driver'}, 'תיק היגיינה':{row:'cargo',side:'passenger'},
+  'מגירת תא מטען':{row:'drawer',side:'center'}, 'אזור גלגל רזרבי בתא מטען':{row:'under',side:'center'}
+};
+const ZONES_VERSION = 'zones-1';
+// A default row id that may have been deleted → the nearest row that still exists (by default order).
+function nearestRow(id, rows){
+  if(rows.some(r=>r.id===id)) return id;
+  const order=DEFAULT_ZONE_ROWS.map(r=>r.id), i=order.indexOf(id);
+  if(i>=0){
+    for(let d=1; d<order.length; d++){
+      for(const j of [i+d, i-d]){ if(order[j] && rows.some(r=>r.id===order[j])) return order[j]; }
+    }
+  }
+  return rows.length ? rows[rows.length-1].id : id;
+}
+function zoneFromXY(x, y, rows){
+  const row = y<.42?'dash' : y<.58?'front' : y<.75?'rear' : y<.88?'cargo' : 'under';
+  const side = x<.42?'driver' : x>.58?'passenger' : 'center';
+  return {row:nearestRow(row, rows), side, size:'auto'};
+}
+function xyFromZone(zone, rows){
+  const x = zone.side==='driver'?.3 : zone.side==='passenger'?.7 : .5;
+  if(zone.row in ZONE_ROW_Y) return {x, y:ZONE_ROW_Y[zone.row]};
+  const i=rows.findIndex(r=>r.id===zone.row), ys=[];
+  for(let j=i-1;j>=0;j--) if(rows[j].id in ZONE_ROW_Y){ ys.push(ZONE_ROW_Y[rows[j].id]); break; }
+  for(let j=i+1;j<rows.length;j++) if(rows[j].id in ZONE_ROW_Y){ ys.push(ZONE_ROW_Y[rows[j].id]); break; }
+  return {x, y: ys.length ? ys.reduce((a,b)=>a+b,0)/ys.length : .6};
+}
+function zoneValid(z, rows){ return !!z && rows.some(r=>r.id===z.row) && ZONE_SIDES.includes(z.side); }
+// Give every top-level location a valid zone (and the rows a default). Returns true if anything changed.
+function ensureZones(state){
+  state.meta = state.meta || {};
+  let changed=false;
+  if(!Array.isArray(state.meta.zoneRows) || !state.meta.zoneRows.length){ state.meta.zoneRows=deepClone(DEFAULT_ZONE_ROWS); changed=true; }
+  const rows=state.meta.zoneRows;
+  (state.locations||[]).forEach(l=>{
+    if(!zoneValid(l.zone, rows)){
+      const byName=ZONE_BY_NAME[l.name];
+      l.zone = byName ? {row:nearestRow(byName.row, rows), side:byName.side, size:'auto'}
+                      : zoneFromXY(typeof l.x==='number'?l.x:.5, typeof l.y==='number'?l.y:.5, rows);
+      changed=true;
+    } else if(!l.zone.size){ l.zone.size='auto'; changed=true; }
+  });
+  return changed;
+}
+function migrateZones(state){
+  state.meta = state.meta || {};
+  if(state.meta.zonesLayout===ZONES_VERSION) return false;
+  ensureZones(state); state.meta.zonesLayout=ZONES_VERSION;
   return true;
 }
 
@@ -2029,6 +2096,35 @@ function runSelfTests(){
       assert('map: new one-finger touch clears a stuck pinch', mapGesture.pinching===false);
     } else assert('map: touch events available for pinch test', true);
     mapGesture.pinching=false; mapGesture.blockClickUntil=0; App.tab=savedTab;
+  })();
+
+  // zones: data model, migration, guessing between views
+  (function(){
+    const st={meta:{},locations:[]}; ensureZones(st);
+    assert('zones: default rows created in order', st.meta.zoneRows.map(r=>r.id).join()==='dash,front,ffeet,ceiling,rear,rfeet,cargo,drawer,under,roof');
+    const L=(name,x,y,extra)=>Object.assign({id:uid('t'),name,x,y,children:[],items:[]},extra||{});
+    const s2={meta:{},locations:[L('מושב נהג',.3,.5),L('רשת תקרה',.5,.6),L('תאי צד בתא מטען',.2,.79)]}; ensureZones(s2);
+    const z=i=>s2.locations[i].zone;
+    assert('zones: known names placed by name', z(0).row==='front'&&z(0).side==='driver'&&z(1).row==='ceiling'&&z(1).side==='center'&&z(2).row==='cargo'&&z(2).side==='driver', JSON.stringify(s2.locations.map(l=>l.zone)));
+    const s3={meta:{},locations:[L('X',.2,.80),L('Y',.8,.45),L('Z',.5,.95)]}; ensureZones(s3);
+    const k=i=>s3.locations[i].zone.row+'/'+s3.locations[i].zone.side;
+    assert('zones: unknown name placed by x/y', k(0)==='cargo/driver'&&k(1)==='front/passenger'&&k(2)==='under/center', [0,1,2].map(k).join());
+    const s4={meta:{},locations:[L('Q',.5,.5)]};
+    const ran1=migrateZones(s4); s4.locations[0].zone={row:'roof',side:'center',size:'auto'};
+    const ran2=migrateZones(s4);
+    assert('zones: migration runs once', ran1===true && ran2===false && s4.locations[0].zone.row==='roof');
+    const s5={meta:{},locations:[L('W',.5,.5,{zone:{row:'gone',side:'driver'}})]};
+    const ch=ensureZones(s5);
+    assert('zones: ensureZones heals missing/invalid zone', ch===true && s5.meta.zoneRows.some(r=>r.id===s5.locations[0].zone.row) && s5.locations[0].zone.size==='auto');
+    const rows=st.meta.zoneRows;
+    const g=xyFromZone({row:'dash',side:'driver'},rows);
+    assert('zones: xyFromZone guesses drawing position', g.x===.3 && g.y===.40, JSON.stringify(g));
+    const noDash=rows.filter(r=>r.id!=='dash');
+    assert('zones: zoneFromXY falls back when row deleted', zoneFromXY(.5,.3,noDash).row==='front', zoneFromXY(.5,.3,noDash).row);
+    const saved=Store.state;
+    Store.replaceFromImport({version:1,meta:{},locations:[{id:'a',name:'מושב נוסע',x:.6,y:.5,children:[],items:[]}]});
+    assert('zones: import of legacy backup assigns zones', Store.state.locations[0].zone && Store.state.locations[0].zone.row==='front');
+    Store.state=saved;
   })();
 
   // item photos: pure helpers + editor markup
