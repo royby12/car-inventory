@@ -117,6 +117,15 @@
   .zc-title{font-size:13px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
   .zc-count{position:absolute;bottom:6px;left:6px;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--dot,var(--tint));color:#fff;
     font-size:11.5px;font-weight:700;display:grid;place-items:center}
+  .zplus{flex:0 0 30px;min-height:46px;border:1.5px dashed var(--label3);border-radius:12px;color:var(--label2);font-size:18px;font-weight:700;display:grid;place-items:center}
+  .zplus.mid{flex:1 1 0}
+  .zplus:active{background:var(--fill2)}
+  .zc-edit{position:absolute;top:-7px;left:-7px;width:24px;height:24px;border-radius:50%;background:var(--orange);color:#fff;font-size:12px;
+    display:grid;place-items:center;border:2px solid var(--card);z-index:2}
+  .editing-zones .zrow-name{text-decoration:underline dotted;text-underline-offset:3px}
+  .seg-pick{display:flex;gap:6px}
+  .seg-pick button{flex:1;height:34px;border-radius:9px;background:var(--fill);font-size:14px;font-weight:600;color:var(--label)}
+  .seg-pick button.on{background:var(--tint);color:#fff}
   .zc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:auto;margin-left:28px}
   .zc-grid i{height:12px;border-radius:3px;background:var(--fill)}
   .car-stage{position:relative;height:min(96%,860px);aspect-ratio:360/760;width:auto;max-width:100%}
@@ -888,6 +897,7 @@ function zoneCellHtml(l, selTop){
   return `<button class="zcell${l.id===selTop?' sel':''}" data-id="${l.id}" style="flex-grow:${zoneWeight(l).toFixed(2)};${l.color?`--dot:${l.color}`:''}" aria-label="${esc(l.name)}">
       <span class="zc-title">${l.icon?esc(l.icon)+' ':''}${esc(l.name)}</span><span class="zc-count">${countItems(l)}</span>
       ${kids.length?`<span class="zc-grid">${kids.map(()=>'<i></i>').join('')}</span>`:''}
+      ${App.editMode?'<span class="zc-edit" role="button" aria-label="עריכת מיקום">✎</span>':''}
     </button>`;
 }
 // Schematic "rows × sides" map of the cabin and cargo area (no engine bay). Driver is on the left.
@@ -901,13 +911,21 @@ function renderZonesMap(){
       .map((l,i)=>({l,i})).sort((a,b)=>ZONE_SIDES.indexOf(a.l.zone.side)-ZONE_SIDES.indexOf(b.l.zone.side) || a.i-b.i).map(x=>x.l);
     if(!cells.length && !App.editMode) return '';
     const grow=cells.length ? Math.max(...cells.map(zoneWeight)) : 1;
+    const plus=(side,mid)=>`<button class="zplus${mid?' mid':''}" data-row="${esc(r.id)}" data-side="${side}" aria-label="מיקום חדש: ${esc(r.name)}, צד ${ZONE_SIDE_LABEL[side]}">＋</button>`;
+    const inner = App.editMode
+      ? plus('driver') + (cells.length ? cells.map(l=>zoneCellHtml(l, selTop)).join('') : plus('center',true)) + plus('passenger')
+      : cells.map(l=>zoneCellHtml(l, selTop)).join('');
     return `<div class="zrow" data-row="${esc(r.id)}" style="flex-grow:${grow.toFixed(2)}">
         ${App.editMode?`<button class="zrow-name" data-rowname="${esc(r.id)}">${esc(r.name)}</button>`:''}
-        <div class="zrow-cells">${cells.map(l=>zoneCellHtml(l, selTop)).join('')}</div>
+        <div class="zrow-cells">${inner}</div>
       </div>`;
   }).join('');
   box.innerHTML=`<div class="zones-car"><div class="zwind"></div>${rowsHtml}</div>`;
-  box.querySelectorAll('.zcell').forEach(c=>c.addEventListener('click', ()=>openLocationView(c.dataset.id)));
+  box.querySelectorAll('.zcell').forEach(c=>c.addEventListener('click', e=>{
+    if(e.target.closest('.zc-edit')){ e.stopPropagation(); openEditDialog(c.dataset.id); return; }
+    openLocationView(c.dataset.id);
+  }));
+  box.querySelectorAll('.zplus').forEach(b=>b.addEventListener('click', ()=>openCreateLocationDialog(null, {row:b.dataset.row, side:b.dataset.side})));
 }
 
 function carSvg(){
@@ -1711,6 +1729,27 @@ function openSplitDialog(id){
 }
 
 /* ---------- Edit / delete / create location ---------- */
+const ZONE_SIDE_LABEL = {driver:'נהג', center:'אמצע', passenger:'נוסע'};
+const ZONE_SIZE_LABEL = {auto:'אוטומטי', s:'קטן', m:'בינוני', l:'רחב'};
+// Row / side / size pickers for a top-level location (zones view placement).
+function zoneFieldsHtml(zone){
+  const rows=Store.state.meta.zoneRows;
+  return `<div class="form-group">
+      <label class="field"><span>שורה ברכב</span><select id="lm-row">${rows.map(r=>`<option value="${esc(r.id)}"${r.id===zone.row?' selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
+      <div class="field"><span>צד</span><div class="seg-pick" id="lm-side">${ZONE_SIDES.map(sd=>`<button type="button" data-side="${sd}" class="${sd===zone.side?'on':''}">${ZONE_SIDE_LABEL[sd]}</button>`).join('')}</div></div>
+      <label class="field"><span>גודל באזורים</span><select id="lm-size">${Object.entries(ZONE_SIZE_LABEL).map(([k,v])=>`<option value="${k}"${k===(zone.size||'auto')?' selected':''}>${v}</option>`).join('')}</select></label>
+    </div>`;
+}
+function wireZoneFields(modal){
+  modal.querySelectorAll('#lm-side [data-side]').forEach(b=>b.addEventListener('click', ()=>{
+    modal.querySelectorAll('#lm-side [data-side]').forEach(x=>x.classList.toggle('on', x===b));
+  }));
+}
+function readZoneFields(modal){
+  return { row:modal.querySelector('#lm-row').value,
+           side:modal.querySelector('#lm-side .on')?.dataset.side || 'center',
+           size:modal.querySelector('#lm-size').value || 'auto' };
+}
 function locationFormHtml(name, placeholder, category, icon, color){
   return `<div class="form-group">
       <label class="field"><span>שם</span><input id="lm-name" value="${esc(name)}" placeholder="${esc(placeholder||'')}" autocomplete="off"></label>
@@ -1723,19 +1762,24 @@ function locationFormHtml(name, placeholder, category, icon, color){
 }
 function openEditDialog(id){
   const loc=findLocation(Store.state.locations,id); if(!loc) return;
+  const isTop=Store.state.locations.includes(loc);
+  if(isTop && ensureZones(Store.state)) Store.save();
   const modal=makeSheet();
   modal.innerHTML=headHtml('עריכת מיקום')+`
     <div class="modal-body">
       ${locationFormHtml(loc.name, '', loc.category, loc.icon, loc.color)}
+      ${isTop?zoneFieldsHtml(loc.zone):''}
       <div class="btn-row">
         <button class="btn go" id="lm-save">שמירה</button>
         <button class="btn danger" id="lm-del">מחיקת המיקום</button>
       </div>
     </div>`;
   modal.querySelector('[data-x]').addEventListener('click', ()=>closeSheetOf(modal));
-  wireCategoryField(modal);
+  wireCategoryField(modal); if(isTop) wireZoneFields(modal);
   modal.querySelector('#lm-save').addEventListener('click', ()=>{
+    const zone = isTop ? readZoneFields(modal) : null;
     Store.mutate(()=>{ const l=findLocation(Store.state.locations,id);
+      if(zone) l.zone=zone;
       l.name=modal.querySelector('#lm-name').value.trim()||l.name;
       l.category=readCategory(modal);
       l.icon=modal.querySelector('#lm-icon').value.trim();
@@ -1763,19 +1807,27 @@ function openEditDialog(id){
 // New location / sub-location: show the form FIRST; nothing is created or saved
 // until the user presses "יצירה". Cancelling/closing leaves the inventory untouched.
 // parentId=null → new top-level location; parentId set → new sub-location.
-function openCreateLocationDialog(parentId){
+function openCreateLocationDialog(parentId, presetZone){
   const parent = parentId ? findLocation(Store.state.locations,parentId) : null;
   if(parentId && !parent) return;
   const isSub = !!parent;
   const title = isSub ? 'תת-מיקום חדש' : 'מיקום חדש';
   const defCat  = isSub ? (parent.category||'') : 'כללי';
   const defIcon = isSub ? '' : '📍';
+  const fromZones = !isSub && (!!presetZone || mapView()==='zones');
+  if(!isSub && ensureZones(Store.state)) Store.save();
+  const rows = Store.state.meta.zoneRows;
+  const formZone = isSub ? null
+    : presetZone ? {row:presetZone.row, side:presetZone.side, size:'auto'}
+    : fromZones ? {row:rows[0].id, side:'center', size:'auto'}
+    : zoneFromXY(.5, .5, rows);
   const modal=makeSheet();
   modal.innerHTML=headHtml(title)+`
     <div class="modal-body">
       ${isSub?`<p class="form-note">בתוך "${esc(parent.name)}"</p>`:''}
       ${locationFormHtml('', isSub?'למשל: תא עליון':'למשל: תא כפפות', defCat, defIcon, '')}
-      ${isSub?'':'<p class="form-note">אחרי היצירה הנקודה תופיע על הרכב — גררו אותה למקום הנכון.</p>'}
+      ${isSub?'':zoneFieldsHtml(formZone)}
+      ${isSub?'':'<p class="form-note">אחרי היצירה המיקום יופיע ברכב — אפשר לשנות שורה וצד בעריכה.</p>'}
       <div class="btn-row">
         <button class="btn go" id="lm-create">יצירה</button>
         <button class="btn" id="lm-cancel">ביטול</button>
@@ -1783,7 +1835,7 @@ function openCreateLocationDialog(parentId){
     </div>`;
   modal.querySelector('[data-x]').addEventListener('click', ()=>closeSheetOf(modal));
   modal.querySelector('#lm-cancel').addEventListener('click', ()=>closeSheetOf(modal));
-  wireCategoryField(modal);
+  wireCategoryField(modal); if(!isSub) wireZoneFields(modal);
   modal.querySelector('#lm-create').addEventListener('click', ()=>{
     const name=modal.querySelector('#lm-name').value.trim();
     if(!name){ modal.querySelector('#lm-name').focus(); return; }
@@ -1793,9 +1845,12 @@ function openCreateLocationDialog(parentId){
       icon:modal.querySelector('#lm-icon').value.trim(),
       color:modal.querySelector('#lm-color').value
     };
+    const zone = isSub ? null : readZoneFields(modal);
+    if(zone && fromZones) Object.assign(props, xyFromZone(zone, Store.state.meta.zoneRows));
     let created; Store.mutate(()=>{
       const target = isSub ? findLocation(Store.state.locations,parentId).children : Store.state.locations;
       created=addLocation(target, props);
+      if(zone) created.zone=zone;
     });
     closeSheetOf(modal);
     if(isSub){ navView(created.id); }
@@ -2234,6 +2289,43 @@ function runSelfTests(){
     document.querySelector('#view-seg [data-view="drawing"]').click();
     document.querySelector('#view-seg [data-view="zones"]').click();
     assert('zones: edit mode kept across toggle', App.editMode===true);
+    if(savedPref===null) localStorage.removeItem(UI_KEY); else localStorage.setItem(UI_KEY,savedPref);
+    App.tab=savedTab; App.editMode=savedEdit;
+  })();
+
+  // zones: placing locations (＋ per row/side, row/side/size fields)
+  (function(){
+    const savedPref=localStorage.getItem(UI_KEY), savedTab=App.tab, savedEdit=App.editMode;
+    const lastSheet=()=>[...document.querySelectorAll('.modal')].pop();
+    const fresh=()=>{ Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS)},locations:[
+      {id:'m1',name:'M1',category:'כללי',x:.5,y:.6,icon:'',color:'',children:[],items:[],zone:{row:'front',side:'driver',size:'auto'}}]}; };
+    fresh(); App.tab='map'; App.editMode=true; UiPref.set({view:'zones'}); renderApp();
+    const rowsEls=[...document.querySelectorAll('.zrow')];
+    const allPlus=rowsEls.every(r=>r.querySelector('.zplus[data-side="driver"]') && r.querySelector('.zplus[data-side="passenger"]'));
+    const emptyCenter=!!document.querySelector('.zrow[data-row="dash"] .zplus[data-side="center"]') && !document.querySelector('.zrow[data-row="front"] .zplus[data-side="center"]');
+    assert('zones: edit mode shows all rows with plus buttons', rowsEls.length===DEFAULT_ZONE_ROWS.length && allPlus && emptyCenter, rowsEls.length+' '+allPlus+' '+emptyCenter);
+    document.querySelector('.zplus[data-row="dash"][data-side="driver"]').click();
+    let m=lastSheet(); m.querySelector('#lm-name').value='תיבת פיוזים'; m.querySelector('#lm-create').click();
+    const fz=Store.state.locations.find(l=>l.name==='תיבת פיוזים');
+    assert('zones: plus creates location in that row and side', fz && fz.zone.row==='dash' && fz.zone.side==='driver' && fz.zone.size==='auto' && fz.x===.3 && fz.y===.40, JSON.stringify(fz&&{z:fz.zone,x:fz.x,y:fz.y}));
+    document.getElementById('btn-add-loc').click();
+    m=lastSheet();
+    assert('zones: header plus in zones view defaults to first row, center', m.querySelector('#lm-row')?.value==='dash' && m.querySelector('#lm-side [data-side="center"]')?.classList.contains('on'));
+    closeSheetOf(m);
+    UiPref.set({view:'drawing'}); renderApp(); openCreateLocationDialog(null);
+    m=lastSheet(); m.querySelector('#lm-name').value='מהציור'; m.querySelector('#lm-create').click();
+    const fd=Store.state.locations.find(l=>l.name==='מהציור');
+    assert('zones: drawing-created location gets guessed zone', fd && fd.x===.5 && fd.y===.5 && fd.zone.row==='front' && fd.zone.side==='center', JSON.stringify(fd&&fd.zone));
+    UiPref.set({view:'zones'}); renderApp();
+    document.querySelector('.zcell[data-id="m1"] .zc-edit').click();
+    m=lastSheet(); m.querySelector('#lm-row').value='rear'; m.querySelector('#lm-side [data-side="passenger"]').click(); m.querySelector('#lm-size').value='l';
+    m.querySelector('#lm-save').click();
+    const m1=Store.state.locations.find(l=>l.id==='m1');
+    assert('zones: edit dialog moves location', m1.zone.row==='rear' && m1.zone.side==='passenger' && m1.zone.size==='l' && m1.x===.5 && m1.y===.6, JSON.stringify(m1.zone));
+    openCreateLocationDialog('m1'); m=lastSheet();
+    assert('zones: sub-location dialogs have no zone fields', !m.querySelector('#lm-row'));
+    closeSheetOf(m);
+    document.querySelectorAll('.modal-backdrop').forEach(x=>x.remove()); viewLoc=null; viewCurrentId=null;
     if(savedPref===null) localStorage.removeItem(UI_KEY); else localStorage.setItem(UI_KEY,savedPref);
     App.tab=savedTab; App.editMode=savedEdit;
   })();
