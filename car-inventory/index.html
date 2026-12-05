@@ -305,8 +305,10 @@
   .mt-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:14px;color:var(--label2);padding-inline-start:62px}
   .mt-days{width:58px;height:32px;border:0;border-radius:9px;background:var(--fill);text-align:center;font-size:15px;color:var(--label);outline:none}
   .it-edit-row > .mt-status,.mt-status{flex:1;width:auto;min-width:0;font-size:13px;color:var(--label2)}
-  .due-row small .late{color:var(--orange);font-weight:600}
-  .due-row .chip-btn{flex:none}
+  .mt-entry small .late{color:var(--orange);font-weight:600}
+  .mt-entry .chip-btn{flex:none}
+  .row .r-icon.gray{background:var(--fill2)}
+  .field .mtt-unit{min-width:0;color:var(--label2);font-size:15px}
   .mt-status.late{color:var(--orange);font-weight:600}
   .mt-line .chip-btn{margin-inline-start:auto}
   .it-wrench{font-size:13px;margin-inline-start:4px;filter:saturate(1.4)}
@@ -513,6 +515,23 @@ function dueMaintItems(locations, today=todayStr()){
     if(st&&st.due) out.push({item:it, location:l, path:getPath(locations,l.id).map(x=>x.name).join(' / '), overdue:-st.left}); }); });
   return out.sort((a,b)=>b.overdue-a.overdue);
 }
+// General reminders not tied to an item: state.meta.maintTasks = [{id, name, maint}] (same maint rules).
+// The old free-text meta.reminders was seed text only; it is dropped.
+function migrateMaint(state){
+  const m=state.meta||(state.meta={}); let changed=false;
+  if('reminders' in m){ delete m.reminders; changed=true; }
+  if(!Array.isArray(m.maintTasks)){ m.maintTasks=[]; changed=true; }
+  return changed;
+}
+// Every active reminder (items + general): late first (most late first), then upcoming (soonest first).
+function maintEntries(state, today=todayStr()){
+  const out=[];
+  walk(state.locations||[], l=>{ (l.items||[]).forEach(it=>{ const st=maintStatus(it,today);
+    if(st) out.push({kind:'item', id:it.id, name:it.name, sub:getPath(state.locations,l.id).map(x=>x.name).join(' / '), st, locId:l.id, ref:it}); }); });
+  ((state.meta&&state.meta.maintTasks)||[]).forEach(t=>{ const st=maintStatus(t,today);
+    if(st) out.push({kind:'task', id:t.id, name:t.name, sub:'כללי', st, ref:t}); });
+  return out.sort((a,b)=> a.st.due===b.st.due ? a.st.left-b.st.left : (a.st.due?-1:1));
+}
 // Split a location into two siblings, moving the given item ids into a new sibling.
 function splitLocation(locations, id, newName, itemIds){
   const loc=findLocation(locations,id); if(!loc) return null;
@@ -588,11 +607,7 @@ const SEED = {
       {item:'מדרכי חילוץ (traction boards)', category:'חילוץ', priority:'לשטח מאתגר'},
       {item:'מטף כיבוי אש', category:'בטיחות', priority:'מומלץ תמיד'}
     ],
-    reminders:[
-      'בדיקת תוקף: גז, קרם הגנה, מי פה, אלכוג׳ל, ערכת עזרה ראשונה - כל 6 חודשים',
-      'בדיקת טעינת סוללות Makita ומקרר לפני עונת שימוש',
-      'בדיקת משקל כולל של הרכב מדי פעם'
-    ]
+    maintTasks:[]
   },
   locations:[
     mk('פנים הרכב - תפזורת','פנים',0.5,0.30,'🚗',[
@@ -652,8 +667,8 @@ const Store = {
     try{ const raw=localStorage.getItem(STORAGE_KEY); this.state = raw ? JSON.parse(raw) : deepClone(SEED); }
     catch(e){ this.state = deepClone(SEED); }
     if(!this.state || this.state.version!==1) this.state = deepClone(SEED);
-    const a=migrateCarLayout(this.state), b=migrateZones(this.state);   // one-time: pins → Forester SK drawing; zones
-    if(a||b) this.save();
+    const a=migrateCarLayout(this.state), b=migrateZones(this.state), c=migrateMaint(this.state);   // one-time: pins → Forester SK drawing; zones; maintenance
+    if(a||b||c) this.save();
   },
   async init(){
     this.load();
@@ -666,7 +681,7 @@ const Store = {
   },
   mutate(fn){ fn(this.state); this.save(); Backup.noteEdit(); this._emit(); },
   reset(seed){ this.state = deepClone(seed); this.save(); this._emit(); },
-  replaceFromImport(obj){ delete obj._rev; migrateCarLayout(obj); migrateZones(obj); this.reset(obj); },
+  replaceFromImport(obj){ delete obj._rev; migrateCarLayout(obj); migrateZones(obj); migrateMaint(obj); this.reset(obj); },
   subscribe(fn){ this._subs.push(fn); },
   _emit(){ this._subs.forEach(f=>f(this.state)); }
 };
@@ -895,7 +910,7 @@ function renderStats(){
   const moreTab=document.querySelector('[data-tab="more"]');
   if(moreTab){
     const has=!!moreTab.querySelector('.tab-dot');
-    const need=Backup.isStale() || dueMaintItems(Store.state.locations).length>0;   // backup or maintenance
+    const need=Backup.isStale() || maintEntries(Store.state).some(e=>e.st.due);   // backup or maintenance (items + general)
     if(need && !has) moreTab.insertAdjacentHTML('beforeend','<i class="tab-dot"></i>');
     if(!need && has) moreTab.querySelector('.tab-dot').remove();
   }
@@ -979,6 +994,39 @@ function renderZonesMap(){
   box.querySelectorAll('.zplus').forEach(b=>b.addEventListener('click', ()=>openCreateLocationDialog(null, {row:b.dataset.row, side:b.dataset.side})));
 }
 
+// Add / edit a general maintenance reminder (not tied to an item).
+function openMaintTaskDialog(id){
+  const t = id ? (Store.state.meta.maintTasks||[]).find(x=>x.id===id) : null;
+  if(id && !t) return;
+  let on = t ? !!t.maint.on : true;
+  const modal=makeSheet();
+  modal.innerHTML=headHtml(t?'תזכורת כללית':'תזכורת כללית חדשה')+`<div class="modal-body"><div class="form-group">
+      <label class="field"><span>שם</span><input id="mtt-name" value="${esc(t?t.name:'')}" placeholder="למשל: בדיקת לחץ אוויר" autocomplete="off" enterkeyhint="next"></label>
+      <label class="field"><span>כל</span><input id="mtt-days" type="number" inputmode="numeric" min="${MAINT_MIN_DAYS}" max="${MAINT_MAX_DAYS}" value="${t?t.maint.days:MAINT_DEFAULT_DAYS}" enterkeyhint="done"><span class="mtt-unit">ימים</span></label>
+      ${t?`<div class="field"><span>פעילה</span><button class="switch${on?' on':''}" id="mtt-on" role="switch" aria-checked="${on}" aria-label="תזכורת פעילה"><i></i></button></div>`:''}
+    </div>
+    <div class="btn-row"><button class="btn go" id="mtt-save">${t?'שמירה':'הוספה'}</button>${t?'<button class="btn danger" id="mtt-del">מחיקה</button>':'<button class="btn" id="mtt-cancel">ביטול</button>'}</div></div>`;
+  const nameIn=modal.querySelector('#mtt-name'), daysIn=modal.querySelector('#mtt-days');
+  modal.querySelector('[data-x]').addEventListener('click', ()=>closeSheetOf(modal));
+  modal.querySelector('#mtt-cancel')?.addEventListener('click', ()=>closeSheetOf(modal));
+  const sw=modal.querySelector('#mtt-on');
+  sw?.addEventListener('click', ()=>{ on=!on; sw.classList.toggle('on',on); sw.setAttribute('aria-checked',on); });
+  modal.querySelector('#mtt-save').addEventListener('click', ()=>{
+    const name=nameIn.value.trim(); if(!name){ nameIn.focus(); return; }
+    Store.mutate(st=>{
+      const list=st.meta.maintTasks||(st.meta.maintTasks=[]);
+      if(t){ t.name=name; setMaintDays(t, daysIn.value); if(on!==!!t.maint.on) setMaint(t, on); }
+      else { const n={id:uid('mt'), name, maint:null}; setMaint(n, true); setMaintDays(n, daysIn.value); list.push(n); }
+    });
+    closeSheetOf(modal);
+  });
+  modal.querySelector('#mtt-del')?.addEventListener('click', ()=>{
+    closeSheetOf(modal);
+    Store.mutate(st=>{ st.meta.maintTasks=(st.meta.maintTasks||[]).filter(x=>x.id!==t.id); });
+  });
+  [nameIn,daysIn].forEach(inp=>inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); inp===nameIn ? daysIn.focus() : modal.querySelector('#mtt-save').click(); } }));
+  if(!t) setTimeout(()=>nameIn.focus(), 0);
+}
 function promptText(title, value, okText){
   return new Promise(res=>{
     const modal=makeSheet();
@@ -1445,17 +1493,20 @@ function renderSearchResults(){
 /* ---------- More tab: backup / restore / gaps / reminders ---------- */
 function renderMore(){
   const p=document.getElementById('more-panel'); if(!p) return;
-  const meta=Store.state.meta||{}, g=meta.gaps||[], r=meta.reminders||[];
+  const meta=Store.state.meta||{}, g=meta.gaps||[];
   const {items, locs}=inventoryCounts();
   const stale=Backup.isStale();
   const prio=(x)=>/תמיד|גבוה|דחוף/.test(x||'')?'hi':'mid';
-  const due=dueMaintItems(Store.state.locations);
-  const dueHtml = due.length ? `<div id="maint-due"><div class="sec-head"><span class="sec-label">דורש תחזוקה</span></div>
-    <div class="group">${due.map(x=>`<div class="row due-row" role="button" tabindex="0" data-loc="${x.location.id}" data-item="${x.item.id}">
-        <span class="r-icon orange">🔧</span>
-        <span class="r-text"><span>${esc(x.item.name)}</span><small><b class="late">${maintText({left:-x.overdue})}</b> · ${esc(x.path)}</small></span>
-        <button class="chip-btn" data-mt-done>✓ בוצע</button></div>`).join('')}</div></div>` : '';
-  p.innerHTML=`${stale?backupChip():''}${dueHtml}
+  const ents=maintEntries(Store.state);
+  const maintHtml=`<div id="maint-sec"><div class="sec-head"><span class="sec-label">תחזוקה</span></div>
+    <div class="group">${ents.map(e=>`<div class="row mt-entry${e.st.due?' due':''}" role="button" tabindex="0" data-kind="${e.kind}" data-id="${esc(e.id)}"${e.kind==='item'?` data-loc="${esc(e.locId)}"`:''}>
+        <span class="r-icon ${e.st.due?'orange':'gray'}">🔧</span>
+        <span class="r-text"><span>${esc(e.name)}</span><small>${e.st.due?`<b class="late">${maintText(e.st)}</b>`:maintText(e.st).replace(/^הבאה /,'')} · ${esc(e.sub)}</small></span>
+        ${e.st.due?'<button class="chip-btn" data-mt-done>✓ בוצע</button>':''}</div>`).join('')}
+      ${ents.length?'':'<div class="row mt-empty"><span class="r-text"><small>אין תזכורות עדיין. הפעילו "תחזוקה" בעריכת פריט, או הוסיפו תזכורת כללית.</small></span></div>'}
+      <button class="row" id="mt-add"><span class="r-icon green">${ic('plus')}</span><span class="r-text"><span>תזכורת כללית</span></span></button>
+    </div></div>`;
+  p.innerHTML=`${stale?backupChip():''}${maintHtml}
     <div class="sec-head"><span class="sec-label">גיבוי ושחזור</span></div>
     <div class="group">
       <button class="row" id="btn-export"><span class="r-icon blue">${ic('cloud')}</span>
@@ -1469,10 +1520,6 @@ function renderMore(){
     <div class="group">${g.length ? g.map(x=>`<div class="row"><span class="r-text"><span>${esc(x.item)}</span><small>${esc(x.category||'')}</small></span>${x.priority?`<span class="badge ${prio(x.priority)}">${esc(x.priority)}</span>`:''}</div>`).join('')
       : `<div class="row"><span class="r-text"><small>אין פערים פתוחים</small></span></div>`}</div>
 
-    <div class="sec-head"><span class="sec-label">הערות תחזוקה</span></div>
-    <div class="group">${r.length ? r.map(x=>`<div class="row"><span class="r-icon orange">📌</span><span class="r-text"><span>${esc(x)}</span></span></div>`).join('')
-      : `<div class="row"><span class="r-text"><small>אין תזכורות</small></span></div>`}</div>
-
     <div class="sec-head"><span class="sec-label">ברכב</span></div>
     <div class="group">
       <div class="row"><span class="r-text">פריטים</span><span class="r-val">${items}</span></div>
@@ -1481,13 +1528,17 @@ function renderMore(){
     <p class="sec-foot" style="text-align:center;margin-top:26px">${esc((Store.state.car&&Store.state.car.model)||'')}</p>`;
   p.querySelector('#btn-export').addEventListener('click', exportJson);
   p.querySelector('#backup-chip')?.addEventListener('click', exportJson);
-  p.querySelectorAll('.due-row').forEach(r=>{
-    const findIt=()=>(findLocation(Store.state.locations, r.dataset.loc)?.items||[]).find(i=>i.id===r.dataset.item);
-    r.addEventListener('click', e=>{
-      if(e.target.closest('[data-mt-done]')){ e.stopPropagation(); const it=findIt(); if(it) Store.mutate(()=>markMaintDone(it)); return; }
-      openLocationView(r.dataset.loc); viewOpenItem=r.dataset.item; renderViewBody();
-    });
-  });
+  p.querySelectorAll('.mt-entry').forEach(r=>r.addEventListener('click', e=>{
+    if(e.target.closest('[data-mt-done]')){
+      e.stopPropagation();
+      const x=maintEntries(Store.state).find(x=>x.kind===r.dataset.kind && x.id===r.dataset.id);
+      if(x) Store.mutate(()=>markMaintDone(x.ref));
+      return;
+    }
+    if(r.dataset.kind==='item'){ openLocationView(r.dataset.loc); viewOpenItem=r.dataset.id; renderViewBody(); }
+    else openMaintTaskDialog(r.dataset.id);
+  }));
+  p.querySelector('#mt-add').addEventListener('click', ()=>openMaintTaskDialog(null));
   p.querySelector('#btn-import').addEventListener('click', ()=>document.getElementById('file-import').click());
 }
 
@@ -2189,25 +2240,64 @@ function runSelfTests(){
     const due=dueMaintItems(locs,'2026-01-10');
     assert('maint: due list sorted by overdue, with path', due.map(x=>x.item.id).join()==='b,a' && due[0].overdue===7 && due[0].location.id==='L2' && /מגירה/.test(due[0].path), JSON.stringify(due.map(x=>[x.item.id,x.overdue,x.path])));
   })();
-  // maintenance reminders: due list under More + shared dot
+  // maintenance: one section under More (items + general reminders), shared dot, old text removed
   (function(){
+    if(typeof maintEntries!=='function' || typeof migrateMaint!=='function'){ assert('maint: general reminders exist', false, 'missing'); return; }
     const savedB=localStorage.getItem(BACKUP_KEY), st=App.tab, ss=Store.state, sv=[viewLoc,viewCurrentId,viewOpenItem];
-    Backup.markDone();                                   // backup is fresh → only maintenance can light the dot
-    Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS),reminders:['x']},locations:[
-      {id:'L',name:'מגירה',category:'',x:.5,y:.5,icon:'',color:'',items:[],children:[{id:'L2',name:'תא ימין',category:'',x:0,y:0,icon:'',color:'',children:[],items:[
-        {id:'a',name:'ערכת עזרה ראשונה',qty:1,maint:{on:true,days:30,last:addDays(todayStr(),-35)}},
-        {id:'b',name:'פנס',qty:1,maint:{on:true,days:30,last:todayStr()}}]}]}]};
+    const T=todayStr();
+    // cleanup of the old static text
+    const old={version:1,meta:{reminders:['a','b']},locations:[]};
+    const c1=migrateMaint(old), c2=migrateMaint(old);
+    assert('maint: old static reminders removed once, tasks list created', c1===true && c2===false && !('reminders' in old.meta) && Array.isArray(old.meta.maintTasks));
+    assert('maint: seed has no static reminders', !SEED.meta.reminders);
+    // ordering: overdue first (most late first), then upcoming (soonest first); off excluded
+    const S={version:1,meta:{maintTasks:[
+        {id:'t1',name:'בדיקת משקל',maint:{on:true,days:10,last:addDays(T,-13)}},
+        {id:'t2',name:'טעינת סוללות',maint:{on:true,days:100,last:addDays(T,-20)}},
+        {id:'t3',name:'כבויה',maint:{on:false,days:1,last:addDays(T,-99)}}]},
+      locations:[{id:'L',name:'מגירה',children:[],items:[
+        {id:'a',name:'ערכת עזרה ראשונה',qty:1,maint:{on:true,days:30,last:addDays(T,-35)}},
+        {id:'b',name:'פנס',qty:1,maint:{on:true,days:30,last:addDays(T,-10)}}]}]};
+    const es=maintEntries(S,T);
+    assert('maint: entries ordered late→upcoming, items and general mixed', es.map(e=>e.id).join()==='a,t1,b,t2' && es[0].kind==='item' && es[1].kind==='task' && es[1].sub==='כללי' && es[0].sub==='מגירה', es.map(e=>e.id+':'+e.st.left).join());
+    // UI
+    Backup.markDone();
+    Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS),maintTasks:deepClone(S.meta.maintTasks)},locations:[
+      {id:'L',name:'מגירה',category:'',x:.5,y:.5,icon:'',color:'',items:[],children:[{id:'L2',name:'תא ימין',category:'',x:0,y:0,icon:'',color:'',children:[],items:deepClone(S.locations[0].items)}]}]};
     App.tab='more'; renderApp(); renderStats();
-    const rows=[...document.querySelectorAll('#maint-due .due-row')];
-    assert('maint: More lists overdue items with path and lateness', rows.length===1 && /ערכת עזרה ראשונה/.test(rows[0].textContent) && /מגירה/.test(rows[0].textContent) && /באיחור של 5 ימים/.test(rows[0].textContent), rows.map(r=>r.textContent).join('|'));
-    assert('maint: dot on More when something is due (backup fresh)', !!document.querySelector('[data-tab="more"] .tab-dot'));
+    const rows=[...document.querySelectorAll('#maint-sec .mt-entry')];
     const labels=[...document.querySelectorAll('#more-panel .sec-label')].map(e=>e.textContent);
-    assert('maint: old reminders section renamed to notes', labels.includes('הערות תחזוקה') && !labels.includes('תזכורות תחזוקה'), labels.join());
+    assert('maint: one section lists all active reminders', rows.length===4 && labels.includes('תחזוקה') && !labels.includes('הערות תחזוקה') && !labels.includes('דורש תחזוקה'), rows.length+' / '+labels.join());
+    assert('maint: late rows have done, upcoming rows do not', rows.filter(r=>r.querySelector('[data-mt-done]')).map(r=>r.dataset.id).join()==='a,t1' && /באיחור של 5 ימים/.test(rows[0].textContent) && /בעוד 20 ימים/.test(rows[2].textContent) && /כללי/.test(rows[1].textContent));
+    assert('maint: dot lit (backup fresh)', !!document.querySelector('[data-tab="more"] .tab-dot'));
     rows[0].click();
-    assert('maint: tapping a due row opens the item', viewLoc && viewCurrentId==='L2' && viewOpenItem==='a');
+    assert('maint: tapping an item row opens the item', viewLoc && viewCurrentId==='L2' && viewOpenItem==='a');
     closeSheetOf(viewLoc); viewLoc=null; viewCurrentId=null; viewOpenItem=null;
-    document.querySelector('#maint-due [data-mt-done]').click();
-    assert('maint: done from More clears the list and the dot', !document.querySelector('#maint-due') && !document.querySelector('[data-tab="more"] .tab-dot') && Store.state.locations[0].children[0].items[0].maint.last===todayStr());
+    document.querySelector('#maint-sec .mt-entry[data-id="a"] [data-mt-done]').click();
+    document.querySelector('#maint-sec .mt-entry[data-id="t1"] [data-mt-done]').click();
+    assert('maint: done on item and general clears dot', !document.querySelector('[data-tab="more"] .tab-dot') && Store.state.meta.maintTasks[0].maint.last===T && Store.state.locations[0].children[0].items[0].maint.last===T);
+    // add a general reminder
+    document.getElementById('mt-add').click();
+    let dlg=[...document.querySelectorAll('.modal')].pop();
+    assert('maint: add dialog has name and days (180), no delete', dlg.querySelector('#mtt-days').value==='180' && !dlg.querySelector('#mtt-del'));
+    dlg.querySelector('#mtt-save').click();
+    assert('maint: empty name is not saved', Store.state.meta.maintTasks.length===3 && !!document.querySelector('#mtt-name'));
+    dlg.querySelector('#mtt-name').value='  בדיקת לחץ אוויר '; dlg.querySelector('#mtt-days').value='45'; dlg.querySelector('#mtt-save').click();
+    const nt=Store.state.meta.maintTasks[3];
+    assert('maint: general reminder created', nt && nt.name==='בדיקת לחץ אוויר' && nt.maint.on && nt.maint.days===45 && nt.maint.last===T && !document.querySelector('#mtt-name') && !!document.querySelector(`#maint-sec .mt-entry[data-id="${nt.id}"]`));
+    // edit + delete
+    document.querySelector(`#maint-sec .mt-entry[data-id="${nt.id}"]`).click();
+    dlg=[...document.querySelectorAll('.modal')].pop();
+    assert('maint: edit dialog shows values and delete', dlg.querySelector('#mtt-name').value==='בדיקת לחץ אוויר' && dlg.querySelector('#mtt-days').value==='45' && !!dlg.querySelector('#mtt-on') && !!dlg.querySelector('#mtt-del'));
+    dlg.querySelector('#mtt-days').value=''; dlg.querySelector('#mtt-name').value='לחץ אוויר'; dlg.querySelector('#mtt-save').click();
+    assert('maint: edit saves name, empty days keeps value', nt.name==='לחץ אוויר' && nt.maint.days===45);
+    document.querySelector(`#maint-sec .mt-entry[data-id="${nt.id}"]`).click();
+    dlg=[...document.querySelectorAll('.modal')].pop(); dlg.querySelector('#mtt-del').click();
+    assert('maint: delete removes the general reminder', Store.state.meta.maintTasks.length===3 && !document.querySelector(`#maint-sec .mt-entry[data-id="${nt.id}"]`));
+    // empty state
+    Store.state.meta.maintTasks=[]; Store.state.locations[0].children[0].items=[]; renderMore();
+    assert('maint: empty state shows hint and add button', !!document.querySelector('#maint-sec .mt-empty') && !!document.getElementById('mt-add'));
+    document.querySelectorAll('.modal-backdrop').forEach(b=>b.remove());
     if(savedB===null) localStorage.removeItem(BACKUP_KEY); else localStorage.setItem(BACKUP_KEY,savedB);
     Store.state=ss; App.tab=st; [viewLoc,viewCurrentId,viewOpenItem]=sv;
   })();
