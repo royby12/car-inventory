@@ -298,6 +298,16 @@
   .photo-viewer img{max-width:100%;max-height:100%;object-fit:contain}
   .pv-close{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);inset-inline-end:14px;width:36px;height:36px;border-radius:50%;
     background:rgba(255,255,255,.18);color:#fff;display:grid;place-items:center}
+  .switch{position:relative;width:46px;height:28px;border-radius:99px;background:var(--fill2);flex:none;margin-inline-start:auto;transition:background .2s}
+  .switch i{position:absolute;top:2px;inset-inline-start:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+  .switch.on{background:#34c759}
+  .switch.on i{transform:translateX(-18px)}
+  .mt-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:14px;color:var(--label2);padding-inline-start:62px}
+  .mt-days{width:58px;height:32px;border:0;border-radius:9px;background:var(--fill);text-align:center;font-size:15px;color:var(--label);outline:none}
+  .it-edit-row > .mt-status,.mt-status{flex:1;width:auto;min-width:0;font-size:13px;color:var(--label2)}
+  .mt-status.late{color:var(--orange);font-weight:600}
+  .mt-line .chip-btn{margin-inline-start:auto}
+  .it-wrench{font-size:13px;margin-inline-start:4px;filter:saturate(1.4)}
   .chip-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:99px;background:var(--fill);font-size:14px;font-weight:600;color:var(--tint)}
   .chip-btn.danger{color:var(--red)}
   .chip-btn svg.ic{width:16px;height:16px}
@@ -1418,7 +1428,7 @@ function renderSearchResults(){
          const top=getPath(Store.state.locations,x.location.id)[0];
          return `<button class="row result" data-id="${x.location.id}">
            <span class="r-icon">${x.location.icon||top?.icon||'📦'}</span>
-           <span class="r-text"><span>${highlight(x.item.name,q)}${(x.item.qty||1)>1?` <span class="it-qty-badge">×${x.item.qty}</span>`:''}</span><small>${esc(x.path)}</small></span>
+           <span class="r-text"><span>${highlight(x.item.name,q)}${wrenchHtml(x.item)}${(x.item.qty||1)>1?` <span class="it-qty-badge">×${x.item.qty}</span>`:''}</span><small>${esc(x.path)}</small></span>
            ${ic('chev','chev')}</button>`;
        }).join('')}</div>`
     : `<div class="muted">לא נמצא פריט בשם "${esc(q)}".</div>`;
@@ -1542,12 +1552,28 @@ function updateBulkBar(){
   bar.querySelectorAll('[data-bulk-move],[data-bulk-del]').forEach(b=>{ b.disabled=!n; b.style.opacity=n?'':'.4'; });
 }
 
+function maintText(st){
+  if(!st) return '';
+  if(st.left>1) return `הבאה בעוד ${st.left} ימים`;
+  if(st.left===1) return 'הבאה מחר';
+  if(st.left===0) return 'היום';
+  return st.left===-1 ? 'באיחור של יום' : `באיחור של ${-st.left} ימים`;
+}
+function maintRowHtml(it){
+  const m=it.maint, on=!!(m&&m.on), st=maintStatus(it);
+  return `<div class="it-edit-row mt-row"><span>תחזוקה</span>
+      ${on?`<span class="mt-status${st&&st.due?' late':''}">${maintText(st)}</span>`:''}
+      <button class="switch${on?' on':''}" data-mt-toggle role="switch" aria-checked="${on}" aria-label="תזכורת תחזוקה"><i></i></button></div>
+    ${on?`<div class="mt-line">כל <input type="number" class="mt-days" data-mt-days min="${MAINT_MIN_DAYS}" max="${MAINT_MAX_DAYS}" inputmode="numeric" enterkeyhint="done" value="${m.days}" aria-label="מספר ימים"> ימים
+      <button class="chip-btn" data-mt-done>✓ בוצע</button></div>`:''}`;
+}
+const wrenchHtml=it=>maintStatus(it)?.due ? '<span class="it-wrench" title="דורש תחזוקה" aria-label="דורש תחזוקה">🔧</span>' : '';
 function itemRowHtml(it){
   const sel=viewSelected.has(it.id), open=!viewSelecting && viewOpenItem===it.id, qty=it.qty||1;
   return `<li class="item${sel?' selected':''}${open?' open':''}" data-id="${it.id}">
     <div class="it-main">${viewSelecting?'<span class="it-check"></span>':''}
       ${it.photo?`<span class="it-thumb"><img data-photo="${esc(it.photo)}" alt=""></span>`:''}
-      <div class="it-text"><span class="it-name">${esc(it.name)}</span>${it.note?`<span class="it-note-txt">${esc(it.note)}</span>`:''}</div>
+      <div class="it-text"><span class="it-name">${esc(it.name)}${wrenchHtml(it)}</span>${it.note?`<span class="it-note-txt">${esc(it.note)}</span>`:''}</div>
       ${qty>1?`<span class="it-qty-badge">×${qty}</span>`:''}
     </div>
     ${open?`<div class="it-edit">
@@ -1560,6 +1586,7 @@ function itemRowHtml(it){
           <div class="ph-acts"><button class="chip-btn" data-ph-add>${ic('camera')} החלפה</button><button class="chip-btn" data-ph-paste>${ic('paste')} הדבקה</button><button class="chip-btn danger" data-ph-del>הסרה</button></div>`
         :`<div class="ph-acts"><button class="chip-btn" data-ph-add>${ic('camera')} הוספת תמונה</button><button class="chip-btn" data-ph-paste>${ic('paste')} הדבקה</button></div>`}
         <input type="file" accept="image/*" class="ph-file" hidden></div>
+      ${maintRowHtml(it)}
       <div class="it-edit-acts">
         <button class="chip-btn" data-move-one>${ic('move')} העברה</button>
         <button class="chip-btn danger" data-del-one>${ic('trash')} מחיקה</button>
@@ -1680,6 +1707,13 @@ function wireView(locId){
       Store.mutate(()=>{ getItem(itemId).name=v; });
     });
     row.querySelectorAll('.it-name-in,.it-note').forEach(inp=>inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); inp.blur(); } }));
+    row.querySelector('[data-mt-toggle]').addEventListener('click', ()=>Store.mutate(()=>{ const it=getItem(itemId); setMaint(it, !(it.maint&&it.maint.on)); }));
+    const mtDays=row.querySelector('[data-mt-days]');
+    if(mtDays){
+      mtDays.addEventListener('change', e=>Store.mutate(()=>setMaintDays(getItem(itemId), e.target.value)));
+      mtDays.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); mtDays.blur(); } });
+      row.querySelector('[data-mt-done]').addEventListener('click', ()=>Store.mutate(()=>markMaintDone(getItem(itemId))));
+    }
     const phFile=row.querySelector('.ph-file');
     row.querySelector('[data-ph-add]').addEventListener('click', ()=>phFile.click());
     const savePhoto=async f=>{
@@ -2540,6 +2574,29 @@ function runSelfTests(){
     viewOpenItem='qa'; renderViewBody();
     const ed2=viewLoc.querySelector('.item[data-id="qa"] .it-edit');
     assert('photos: editor offers replace/remove', !!ed2.querySelector('[data-ph-view]') && !!ed2.querySelector('[data-ph-del]'));
+    // maintenance: editor row + wrench marker
+    closeSheetOf(viewLoc);
+    Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION},locations:[
+      {id:'mt',name:'תא מטען',category:'כללי',x:.5,y:.5,icon:'',color:'',children:[],items:[{id:'m0',name:'פנס',qty:1,note:''},{id:'m1',name:'מטף',qty:1,note:'',maint:{on:true,days:5,last:addDays(todayStr(),-10)}}]}]};
+    openLocationView('mt'); viewOpenItem='m0'; renderViewBody();
+    let me=viewLoc.querySelector('.item[data-id="m0"] .it-edit');
+    assert('maint: editor shows a compact off switch', !!me.querySelector('.mt-row [data-mt-toggle]') && !me.querySelector('[data-mt-days]') && !me.querySelector('[data-mt-done]'));
+    me.querySelector('[data-mt-toggle]').click();
+    me=viewLoc.querySelector('.item[data-id="m0"] .it-edit');
+    const m0=Store.state.locations[0].items[0];
+    assert('maint: switching on shows days, status and done', m0.maint&&m0.maint.on&&m0.maint.days===180 && me && me.querySelector('[data-mt-days]')?.value==='180' && !!me.querySelector('[data-mt-done]') && /הבאה בעוד 180 ימים/.test(me.querySelector('.mt-status')?.textContent||''), me&&me.innerHTML.slice(0,0));
+    const dIn=me.querySelector('[data-mt-days]'); dIn.value='30'; dIn.dispatchEvent(new Event('change'));
+    assert('maint: editing days saves', m0.maint.days===30);
+    viewOpenItem='m1'; renderViewBody();
+    const m1ed=viewLoc.querySelector('.item[data-id="m1"] .it-edit');
+    assert('maint: overdue status in editor', /באיחור של 5 ימים/.test(m1ed.querySelector('.mt-status')?.textContent||'') && m1ed.querySelector('.mt-status').classList.contains('late'));
+    m1ed.querySelector('[data-mt-done]').click();
+    assert('maint: done from editor resets', Store.state.locations[0].items[1].maint.last===todayStr());
+    Store.state.locations[0].items[1].maint.last=addDays(todayStr(),-10); viewOpenItem=null; renderViewBody();
+    assert('maint: wrench only on overdue item', !!viewLoc.querySelector('.item[data-id="m1"] .it-wrench') && !viewLoc.querySelector('.item[data-id="m0"] .it-wrench'));
+    const savedQ=searchQuery; searchQuery='מטף'; App.tab='search'; renderApp(); renderSearchResults();
+    assert('maint: wrench in search results for overdue item', !!document.querySelector('#sres .it-wrench'));
+    searchQuery=savedQ;
     closeSheetOf(viewLoc); viewLoc=savedViewLoc; viewCurrentId=savedViewId; viewOpenItem=savedOpen;
   })();
 
