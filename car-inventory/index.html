@@ -501,7 +501,11 @@ function setMaint(it, on, today=todayStr()){
   const days=it.maint&&Number.isFinite(it.maint.days) ? it.maint.days : MAINT_DEFAULT_DAYS;
   it.maint = on ? {on:true, days, last:today} : {...(it.maint||{days}), on:false, days};
 }
-function setMaintDays(it, n){ if(!it.maint) it.maint={on:false, days:MAINT_DEFAULT_DAYS, last:todayStr()}; it.maint.days=clampDays(n); }
+function setMaintDays(it, n){
+  if(String(n??'').trim()==='' || !Number.isFinite(Number(n))) return;   // cleared/invalid field: keep the previous value
+  if(!it.maint) it.maint={on:false, days:MAINT_DEFAULT_DAYS, last:todayStr()};
+  it.maint.days=clampDays(n);
+}
 function markMaintDone(it, today=todayStr()){ if(it.maint) it.maint.last=today; }
 function dueMaintItems(locations, today=todayStr()){
   const out=[];
@@ -2170,8 +2174,10 @@ function runSelfTests(){
     assert('maint: disable keeps days, never due', it.maint.days===20 && maintStatus(it,'2030-01-01')===null);
     setMaint(it,true,'2026-03-01');
     assert('maint: re-enable restarts from today with kept days', it.maint.last==='2026-03-01' && it.maint.days===20);
-    setMaintDays(it,0); const lo=it.maint.days; setMaintDays(it,99999); const hi=it.maint.days; setMaintDays(it,'abc'); const bad=it.maint.days;
-    assert('maint: days clamped to 1..3650', lo===1 && hi===3650 && bad===3650, [lo,hi,bad].join());
+    setMaintDays(it,0); const lo=it.maint.days; setMaintDays(it,99999); const hi=it.maint.days;
+    assert('maint: days clamped to 1..3650', lo===1 && hi===3650, [lo,hi].join());
+    setMaintDays(it,40); setMaintDays(it,''); const empty=it.maint.days; setMaintDays(it,'abc'); const bad=it.maint.days; setMaintDays(it,'  '); const blank=it.maint.days;
+    assert('maint: empty or invalid days keep the previous value', empty===40 && bad===40 && blank===40, [empty,bad,blank].join());
     assert('maint: invalid data does not throw and is not due', maintStatus({maint:{on:true,days:'x'}},T)===null && maintStatus({maint:{on:true,days:5}},T)===null && maintStatus({maint:{on:true,days:5,last:'nope'}},T)===null);
     assert('maint: addDays across DST and months', addDays('2026-03-27',3)==='2026-03-30' && addDays('2026-01-30',2)==='2026-02-01' && daysBetween('2026-03-25','2026-04-01')===7);
     assert('maint: todayStr is local YYYY-MM-DD', todayStr(new Date(2026,0,5,23,30))==='2026-01-05');
