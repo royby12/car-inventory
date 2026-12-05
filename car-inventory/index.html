@@ -305,6 +305,8 @@
   .mt-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:14px;color:var(--label2);padding-inline-start:62px}
   .mt-days{width:58px;height:32px;border:0;border-radius:9px;background:var(--fill);text-align:center;font-size:15px;color:var(--label);outline:none}
   .it-edit-row > .mt-status,.mt-status{flex:1;width:auto;min-width:0;font-size:13px;color:var(--label2)}
+  .due-row small .late{color:var(--orange);font-weight:600}
+  .due-row .chip-btn{flex:none}
   .mt-status.late{color:var(--orange);font-weight:600}
   .mt-line .chip-btn{margin-inline-start:auto}
   .it-wrench{font-size:13px;margin-inline-start:4px;filter:saturate(1.4)}
@@ -889,8 +891,9 @@ function renderStats(){
   const moreTab=document.querySelector('[data-tab="more"]');
   if(moreTab){
     const has=!!moreTab.querySelector('.tab-dot');
-    if(Backup.isStale() && !has) moreTab.insertAdjacentHTML('beforeend','<i class="tab-dot"></i>');
-    if(!Backup.isStale() && has) moreTab.querySelector('.tab-dot').remove();
+    const need=Backup.isStale() || dueMaintItems(Store.state.locations).length>0;   // backup or maintenance
+    if(need && !has) moreTab.insertAdjacentHTML('beforeend','<i class="tab-dot"></i>');
+    if(!need && has) moreTab.querySelector('.tab-dot').remove();
   }
   if(App.tab==='more') renderMore();
 }
@@ -1442,7 +1445,13 @@ function renderMore(){
   const {items, locs}=inventoryCounts();
   const stale=Backup.isStale();
   const prio=(x)=>/תמיד|גבוה|דחוף/.test(x||'')?'hi':'mid';
-  p.innerHTML=`${stale?backupChip():''}
+  const due=dueMaintItems(Store.state.locations);
+  const dueHtml = due.length ? `<div id="maint-due"><div class="sec-head"><span class="sec-label">דורש תחזוקה</span></div>
+    <div class="group">${due.map(x=>`<div class="row due-row" role="button" tabindex="0" data-loc="${x.location.id}" data-item="${x.item.id}">
+        <span class="r-icon orange">🔧</span>
+        <span class="r-text"><span>${esc(x.item.name)}</span><small><b class="late">${maintText({left:-x.overdue})}</b> · ${esc(x.path)}</small></span>
+        <button class="chip-btn" data-mt-done>✓ בוצע</button></div>`).join('')}</div></div>` : '';
+  p.innerHTML=`${stale?backupChip():''}${dueHtml}
     <div class="sec-head"><span class="sec-label">גיבוי ושחזור</span></div>
     <div class="group">
       <button class="row" id="btn-export"><span class="r-icon blue">${ic('cloud')}</span>
@@ -1456,7 +1465,7 @@ function renderMore(){
     <div class="group">${g.length ? g.map(x=>`<div class="row"><span class="r-text"><span>${esc(x.item)}</span><small>${esc(x.category||'')}</small></span>${x.priority?`<span class="badge ${prio(x.priority)}">${esc(x.priority)}</span>`:''}</div>`).join('')
       : `<div class="row"><span class="r-text"><small>אין פערים פתוחים</small></span></div>`}</div>
 
-    <div class="sec-head"><span class="sec-label">תזכורות תחזוקה</span></div>
+    <div class="sec-head"><span class="sec-label">הערות תחזוקה</span></div>
     <div class="group">${r.length ? r.map(x=>`<div class="row"><span class="r-icon orange">📌</span><span class="r-text"><span>${esc(x)}</span></span></div>`).join('')
       : `<div class="row"><span class="r-text"><small>אין תזכורות</small></span></div>`}</div>
 
@@ -1468,6 +1477,13 @@ function renderMore(){
     <p class="sec-foot" style="text-align:center;margin-top:26px">${esc((Store.state.car&&Store.state.car.model)||'')}</p>`;
   p.querySelector('#btn-export').addEventListener('click', exportJson);
   p.querySelector('#backup-chip')?.addEventListener('click', exportJson);
+  p.querySelectorAll('.due-row').forEach(r=>{
+    const findIt=()=>(findLocation(Store.state.locations, r.dataset.loc)?.items||[]).find(i=>i.id===r.dataset.item);
+    r.addEventListener('click', e=>{
+      if(e.target.closest('[data-mt-done]')){ e.stopPropagation(); const it=findIt(); if(it) Store.mutate(()=>markMaintDone(it)); return; }
+      openLocationView(r.dataset.loc); viewOpenItem=r.dataset.item; renderViewBody();
+    });
+  });
   p.querySelector('#btn-import').addEventListener('click', ()=>document.getElementById('file-import').click());
 }
 
@@ -2122,6 +2138,8 @@ function runSelfTests(){
   const savedState=Store.state;                 // preserve live state
   const originalBackup=localStorage.getItem(BACKUP_KEY);
   const originalUi=localStorage.getItem(UI_KEY), savedTab=App.tab, savedEdit=App.editMode;
+  // try/finally: even if a test throws, the real inventory in localStorage is put back.
+  try{
   (function(){
     const savedB=localStorage.getItem(BACKUP_KEY), st=App.tab, ss=Store.state;
     Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS)},locations:[]};
@@ -2165,9 +2183,29 @@ function runSelfTests(){
     const due=dueMaintItems(locs,'2026-01-10');
     assert('maint: due list sorted by overdue, with path', due.map(x=>x.item.id).join()==='b,a' && due[0].overdue===7 && due[0].location.id==='L2' && /מגירה/.test(due[0].path), JSON.stringify(due.map(x=>[x.item.id,x.overdue,x.path])));
   })();
+  // maintenance reminders: due list under More + shared dot
+  (function(){
+    const savedB=localStorage.getItem(BACKUP_KEY), st=App.tab, ss=Store.state, sv=[viewLoc,viewCurrentId,viewOpenItem];
+    Backup.markDone();                                   // backup is fresh → only maintenance can light the dot
+    Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS),reminders:['x']},locations:[
+      {id:'L',name:'מגירה',category:'',x:.5,y:.5,icon:'',color:'',items:[],children:[{id:'L2',name:'תא ימין',category:'',x:0,y:0,icon:'',color:'',children:[],items:[
+        {id:'a',name:'ערכת עזרה ראשונה',qty:1,maint:{on:true,days:30,last:addDays(todayStr(),-35)}},
+        {id:'b',name:'פנס',qty:1,maint:{on:true,days:30,last:todayStr()}}]}]}]};
+    App.tab='more'; renderApp(); renderStats();
+    const rows=[...document.querySelectorAll('#maint-due .due-row')];
+    assert('maint: More lists overdue items with path and lateness', rows.length===1 && /ערכת עזרה ראשונה/.test(rows[0].textContent) && /מגירה/.test(rows[0].textContent) && /באיחור של 5 ימים/.test(rows[0].textContent), rows.map(r=>r.textContent).join('|'));
+    assert('maint: dot on More when something is due (backup fresh)', !!document.querySelector('[data-tab="more"] .tab-dot'));
+    const labels=[...document.querySelectorAll('#more-panel .sec-label')].map(e=>e.textContent);
+    assert('maint: old reminders section renamed to notes', labels.includes('הערות תחזוקה') && !labels.includes('תזכורות תחזוקה'), labels.join());
+    rows[0].click();
+    assert('maint: tapping a due row opens the item', viewLoc && viewCurrentId==='L2' && viewOpenItem==='a');
+    closeSheetOf(viewLoc); viewLoc=null; viewCurrentId=null; viewOpenItem=null;
+    document.querySelector('#maint-due [data-mt-done]').click();
+    assert('maint: done from More clears the list and the dot', !document.querySelector('#maint-due') && !document.querySelector('[data-tab="more"] .tab-dot') && Store.state.locations[0].children[0].items[0].maint.last===todayStr());
+    if(savedB===null) localStorage.removeItem(BACKUP_KEY); else localStorage.setItem(BACKUP_KEY,savedB);
+    Store.state=ss; App.tab=st; [viewLoc,viewCurrentId,viewOpenItem]=sv;
+  })();
   assert('backup: file name is always the same', typeof backupFileName==='function' && backupFileName()===BACKUP_FILE_NAME && BACKUP_FILE_NAME==='Loadout-backup.json' && !/\d{4}-\d\d/.test(backupFileName()), typeof backupFileName==='function'?backupFileName():'missing');
-  // try/finally: even if a test throws, the real inventory in localStorage is put back.
-  try{
   Store.reset(SEED); Store.load();
   assert('store loads seed version 1', Store.state.version===1, 'version mismatch');
   assert('uid is unique', uid('x')!==uid('x'), 'uids collided');
