@@ -317,6 +317,7 @@
   .mt-entry small .late{color:var(--orange);font-weight:600}
   .mt-entry .chip-btn{flex:none}
   .row .r-icon.gray{background:var(--fill2)}
+  .gap-row{width:100%;text-align:start}
   .field .mtt-unit{min-width:0;color:var(--label2);font-size:15px}
   .mt-status.late{color:var(--orange);font-weight:600}
   .mt-line .chip-btn{margin-inline-start:auto}
@@ -546,6 +547,13 @@ function migrateGrid(state){
   });
   m.gridLayout=GRID_VERSION; return true;
 }
+// Known gaps (gear still missing): state.meta.gaps = [{id, item, category, priority}] — editable under More.
+function migrateGaps(state){
+  const m=state.meta||(state.meta={}); let changed=false;
+  if(!Array.isArray(m.gaps)){ m.gaps=[]; changed=true; }
+  m.gaps.forEach(g=>{ if(!g.id){ g.id=uid('gap'); changed=true; } });
+  return changed;
+}
 // Every active reminder (items + general): late first (most late first), then upcoming (soonest first).
 function maintEntries(state, today=todayStr()){
   const out=[];
@@ -690,8 +698,8 @@ const Store = {
     try{ const raw=localStorage.getItem(STORAGE_KEY); this.state = raw ? JSON.parse(raw) : deepClone(SEED); }
     catch(e){ this.state = deepClone(SEED); }
     if(!this.state || this.state.version!==1) this.state = deepClone(SEED);
-    const a=migrateCarLayout(this.state), b=migrateZones(this.state), c=migrateMaint(this.state), d=migrateGrid(this.state);   // one-time: pins → Forester SK drawing; zones; maintenance; sub-location grid
-    if(a||b||c||d) this.save();
+    const a=migrateCarLayout(this.state), b=migrateZones(this.state), c=migrateMaint(this.state), d=migrateGrid(this.state), e=migrateGaps(this.state);   // one-time: pins → Forester SK drawing; zones; maintenance; sub-location grid; gap ids
+    if(a||b||c||d||e) this.save();
   },
   async init(){
     this.load();
@@ -704,7 +712,7 @@ const Store = {
   },
   mutate(fn){ fn(this.state); this.save(); Backup.noteEdit(); this._emit(); },
   reset(seed){ this.state = deepClone(seed); this.save(); this._emit(); },
-  replaceFromImport(obj){ delete obj._rev; migrateCarLayout(obj); migrateZones(obj); migrateMaint(obj); migrateGrid(obj); this.reset(obj); },
+  replaceFromImport(obj){ delete obj._rev; migrateCarLayout(obj); migrateZones(obj); migrateMaint(obj); migrateGrid(obj); migrateGaps(obj); this.reset(obj); },
   subscribe(fn){ this._subs.push(fn); },
   _emit(){ this._subs.forEach(f=>f(this.state)); }
 };
@@ -1019,6 +1027,36 @@ function renderZonesMap(){
   box.querySelectorAll('.zplus').forEach(b=>b.addEventListener('click', ()=>openCreateLocationDialog(null, {row:b.dataset.row, side:b.dataset.side})));
 }
 
+// Add / edit / delete a known gap (gear still missing).
+function openGapDialog(id){
+  const gaps=()=>Store.state.meta.gaps||(Store.state.meta.gaps=[]);
+  const g = id ? gaps().find(x=>x.id===id) : null;
+  if(id && !g) return;
+  const prios=[...new Set(['מומלץ תמיד','לשטח מאתגר',...gaps().map(x=>x.priority).filter(Boolean)])];
+  const modal=makeSheet();
+  modal.innerHTML=headHtml(g?'פער להשלמה':'פער חדש')+`<div class="modal-body"><div class="form-group">
+      <label class="field"><span>מה חסר</span><input id="gap-name" value="${esc(g?g.item:'')}" placeholder="למשל: שאקל" autocomplete="off" enterkeyhint="next"></label>
+      <label class="field"><span>קטגוריה</span><input id="gap-cat" value="${esc(g?g.category||'':'')}" placeholder="למשל: חילוץ" autocomplete="off" enterkeyhint="next"></label>
+      <label class="field"><span>עדיפות</span><input id="gap-prio" list="gap-prio-list" value="${esc(g?g.priority||'':'')}" placeholder="למשל: מומלץ תמיד" autocomplete="off" enterkeyhint="done"></label>
+      <datalist id="gap-prio-list">${prios.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist>
+    </div>
+    <div class="btn-row"><button class="btn go" id="gap-save">${g?'שמירה':'הוספה'}</button>${g?'<button class="btn danger" id="gap-del">מחיקה</button>':'<button class="btn" id="gap-cancel">ביטול</button>'}</div></div>`;
+  const [nameIn,catIn,prioIn]=['#gap-name','#gap-cat','#gap-prio'].map(q=>modal.querySelector(q));
+  modal.querySelector('[data-x]').addEventListener('click', ()=>closeSheetOf(modal));
+  modal.querySelector('#gap-cancel')?.addEventListener('click', ()=>closeSheetOf(modal));
+  modal.querySelector('#gap-save').addEventListener('click', ()=>{
+    const item=nameIn.value.trim(); if(!item){ nameIn.focus(); return; }
+    const v={item, category:catIn.value.trim(), priority:prioIn.value.trim()};
+    Store.mutate(st=>{ const list=st.meta.gaps||(st.meta.gaps=[]); if(g) Object.assign(g,v); else list.push({id:uid('gap'), ...v}); });
+    closeSheetOf(modal);
+  });
+  modal.querySelector('#gap-del')?.addEventListener('click', ()=>{
+    closeSheetOf(modal);
+    Store.mutate(st=>{ st.meta.gaps=(st.meta.gaps||[]).filter(x=>x.id!==g.id); });
+  });
+  [nameIn,catIn,prioIn].forEach((inp,i,all)=>inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); i<all.length-1 ? all[i+1].focus() : modal.querySelector('#gap-save').click(); } }));
+  if(!g) setTimeout(()=>nameIn.focus(), 0);
+}
 // Add / edit a general maintenance reminder (not tied to an item).
 function openMaintTaskDialog(id){
   const t = id ? (Store.state.meta.maintTasks||[]).find(x=>x.id===id) : null;
@@ -1541,9 +1579,11 @@ function renderMore(){
     </div>
     <p class="sec-foot">הנתונים נשמרים בטלפון. "גיבוי" פותח את תפריט השיתוף — בחרו "שמירה בקבצים" ← iCloud Drive.</p>
 
-    <div class="sec-head"><span class="sec-label">פערים ידועים — להשלמה</span></div>
-    <div class="group">${g.length ? g.map(x=>`<div class="row"><span class="r-text"><span>${esc(x.item)}</span><small>${esc(x.category||'')}</small></span>${x.priority?`<span class="badge ${prio(x.priority)}">${esc(x.priority)}</span>`:''}</div>`).join('')
-      : `<div class="row"><span class="r-text"><small>אין פערים פתוחים</small></span></div>`}</div>
+    <div id="gaps-sec"><div class="sec-head"><span class="sec-label">פערים ידועים — להשלמה</span></div>
+    <div class="group">${g.map(x=>`<button class="row gap-row" data-id="${esc(x.id)}"><span class="r-text"><span>${esc(x.item)}</span>${x.category?`<small>${esc(x.category)}</small>`:''}</span>${x.priority?`<span class="badge ${prio(x.priority)}">${esc(x.priority)}</span>`:''}</button>`).join('')}
+      ${g.length?'':'<div class="row gap-empty"><span class="r-text"><small>אין פערים פתוחים</small></span></div>'}
+      <button class="row" id="gap-add"><span class="r-icon green">${ic('plus')}</span><span class="r-text"><span>פער חדש</span></span></button>
+    </div></div>
 
     <div class="sec-head"><span class="sec-label">ברכב</span></div>
     <div class="group">
@@ -1564,6 +1604,8 @@ function renderMore(){
     else openMaintTaskDialog(r.dataset.id);
   }));
   p.querySelector('#mt-add').addEventListener('click', ()=>openMaintTaskDialog(null));
+  p.querySelectorAll('.gap-row').forEach(r=>r.addEventListener('click', ()=>openGapDialog(r.dataset.id)));
+  p.querySelector('#gap-add').addEventListener('click', ()=>openGapDialog(null));
   p.querySelector('#btn-import').addEventListener('click', ()=>document.getElementById('file-import').click());
 }
 
@@ -2373,6 +2415,38 @@ function runSelfTests(){
     closeSheetOf(viewLoc);
     if(savedPref===null) localStorage.removeItem(UI_KEY); else localStorage.setItem(UI_KEY,savedPref);
     Store.state=ss; App.tab=st; App.editMode=se; [viewLoc,viewCurrentId,viewOpenItem]=sv; viewArranging=false;
+  })();
+  // known gaps under More: editable objects (add / edit / delete)
+  (function(){
+    if(typeof migrateGaps!=='function' || typeof openGapDialog!=='function'){ assert('gaps: editor exists', false, 'missing'); return; }
+    const ss=Store.state, st=App.tab;
+    const old={version:1,meta:{gaps:[{item:'שאקל',category:'חילוץ',priority:'לשטח מאתגר'},{id:'g_x',item:'מטף',category:'',priority:''}]},locations:[]};
+    const c1=migrateGaps(old), c2=migrateGaps(old);
+    assert('gaps: ids added once, existing kept', c1===true && c2===false && old.meta.gaps.every(g=>typeof g.id==='string' && g.id) && old.meta.gaps[1].id==='g_x');
+    Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS),maintTasks:[],gridLayout:'grid-1',gaps:deepClone(old.meta.gaps)},locations:[]};
+    App.tab='more'; renderApp();
+    const rows=()=>[...document.querySelectorAll('#gaps-sec .gap-row')];
+    assert('gaps: listed with add button', rows().length===2 && /שאקל/.test(rows()[0].textContent) && !!document.getElementById('gap-add'));
+    document.getElementById('gap-add').click();
+    let dlg=[...document.querySelectorAll('.modal')].pop();
+    assert('gaps: add dialog has fields, priority suggestions, no delete', !!dlg.querySelector('#gap-name') && !!dlg.querySelector('#gap-cat') && !!dlg.querySelector('#gap-prio') && !dlg.querySelector('#gap-del') && [...dlg.querySelectorAll('#gap-prio-list option')].some(o=>o.value==='לשטח מאתגר'));
+    dlg.querySelector('#gap-save').click();
+    assert('gaps: empty name not saved', Store.state.meta.gaps.length===2 && !!document.querySelector('#gap-name'));
+    dlg.querySelector('#gap-name').value='  כבל הנעה '; dlg.querySelector('#gap-cat').value='חשמל'; dlg.querySelector('#gap-prio').value='דחוף'; dlg.querySelector('#gap-save').click();
+    const ng=Store.state.meta.gaps[2];
+    assert('gaps: new gap added', ng && ng.item==='כבל הנעה' && ng.category==='חשמל' && ng.priority==='דחוף' && ng.id && rows().length===3 && !document.querySelector('#gap-name'));
+    document.querySelector(`#gaps-sec .gap-row[data-id="${ng.id}"]`).click();
+    dlg=[...document.querySelectorAll('.modal')].pop();
+    assert('gaps: edit dialog shows values and delete', dlg.querySelector('#gap-name').value==='כבל הנעה' && dlg.querySelector('#gap-cat').value==='חשמל' && dlg.querySelector('#gap-prio').value==='דחוף' && !!dlg.querySelector('#gap-del'));
+    dlg.querySelector('#gap-name').value='כבלי הנעה'; dlg.querySelector('#gap-prio').value=''; dlg.querySelector('#gap-save').click();
+    assert('gaps: edit saves (priority can be cleared)', ng.item==='כבלי הנעה' && ng.priority==='' && /כבלי הנעה/.test(document.querySelector(`#gaps-sec .gap-row[data-id="${ng.id}"]`).textContent));
+    document.querySelector(`#gaps-sec .gap-row[data-id="${ng.id}"]`).click();
+    [...document.querySelectorAll('.modal')].pop().querySelector('#gap-del').click();
+    assert('gaps: delete removes', Store.state.meta.gaps.length===2 && !document.querySelector(`#gaps-sec .gap-row[data-id="${ng.id}"]`));
+    Store.state.meta.gaps=[]; renderMore();
+    assert('gaps: empty state keeps the add button', !!document.querySelector('#gaps-sec .gap-empty') && !!document.getElementById('gap-add'));
+    document.querySelectorAll('.modal-backdrop').forEach(b=>b.remove());
+    Store.state=ss; App.tab=st;
   })();
   assert('backup: file name is always the same', typeof backupFileName==='function' && backupFileName()===BACKUP_FILE_NAME && BACKUP_FILE_NAME==='Loadout-backup.json' && !/\d{4}-\d\d/.test(backupFileName()), typeof backupFileName==='function'?backupFileName():'missing');
   Store.reset(SEED); Store.load();
