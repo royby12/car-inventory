@@ -74,6 +74,9 @@
   .banner{margin-top:12px;width:100%;display:flex;align-items:center;gap:10px;text-align:start;
     background:rgba(255,159,10,.16);border:1px solid rgba(255,159,10,.35);color:#ffd08a;border-radius:12px;padding:9px 12px;font-size:14px}
   .banner b{color:#fff;font-weight:600}
+  .content .banner{margin:4px 0 6px;color:var(--label2)}
+  .content .banner b{color:var(--label)}
+  .content .banner svg{color:#ff9f0a}
   .banner .cta{margin-inline-start:auto;background:#ff9f0a;color:#1b1200;font-weight:700;border-radius:99px;padding:4px 12px;font-size:13px;flex:none}
 
   /* ===== Content + panels ===== */
@@ -790,7 +793,6 @@ function renderApp(){
         <span id="save-status" class="save-status" hidden></span>
         <div class="nav-actions">${actions}</div>
       </div>
-      <div id="backup-banner"></div>
     </header>
     <main class="content">${panelHtml()}</main>
     <nav class="tabbar">${TABS.map(t=>`<button class="tab ${t.id===App.tab?'on':''}" data-tab="${t.id}">${ic(t.icon)}<span>${t.label}</span></button>`).join('')}</nav>
@@ -846,12 +848,6 @@ function renderStats(){
                    : App.tab==='list'   ? `${Store.state.locations.length} מיקומים ראשיים · ${items} פריטים`
                    : App.tab==='search' ? `בכל ${items} הפריטים ברכב`
                    : `גיבוי, פערים ותזכורות`;
-  }
-  const bb=document.getElementById('backup-banner');
-  if(bb){
-    bb.innerHTML = (Backup.isStale() && (App.tab==='map'||App.tab==='list')) ? backupChip() : '';
-    const bc=document.getElementById('backup-chip');
-    if(bc) bc.addEventListener('click', exportJson);
   }
   const moreTab=document.querySelector('[data-tab="more"]');
   if(moreTab){
@@ -1409,7 +1405,7 @@ function renderMore(){
   const {items, locs}=inventoryCounts();
   const stale=Backup.isStale();
   const prio=(x)=>/תמיד|גבוה|דחוף/.test(x||'')?'hi':'mid';
-  p.innerHTML=`
+  p.innerHTML=`${stale?backupChip():''}
     <div class="sec-head"><span class="sec-label">גיבוי ושחזור</span></div>
     <div class="group">
       <button class="row" id="btn-export"><span class="r-icon blue">${ic('cloud')}</span>
@@ -1434,6 +1430,7 @@ function renderMore(){
     </div>
     <p class="sec-foot" style="text-align:center;margin-top:26px">${esc((Store.state.car&&Store.state.car.model)||'')}</p>`;
   p.querySelector('#btn-export').addEventListener('click', exportJson);
+  p.querySelector('#backup-chip')?.addEventListener('click', exportJson);
   p.querySelector('#btn-import').addEventListener('click', ()=>document.getElementById('file-import').click());
 }
 
@@ -2064,6 +2061,17 @@ function runSelfTests(){
   const savedState=Store.state;                 // preserve live state
   const originalBackup=localStorage.getItem(BACKUP_KEY);
   const originalUi=localStorage.getItem(UI_KEY), savedTab=App.tab, savedEdit=App.editMode;
+  (function(){
+    const savedB=localStorage.getItem(BACKUP_KEY), st=App.tab, ss=Store.state;
+    Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS)},locations:[]};
+    localStorage.removeItem(BACKUP_KEY);                       // never backed up → stale
+    const where=tab=>{ App.tab=tab; renderApp(); renderStats();
+      return {header:!!document.querySelector('header #backup-chip'), panel:!!document.querySelector('#more-panel #backup-chip'), dot:!!document.querySelector('[data-tab="more"] .tab-dot')}; };
+    const m=where('map'), l=where('list'), mo=where('more');
+    assert('backup: reminder only under More, not in the header', !m.header && !l.header && !m.panel && m.dot && mo.panel && !mo.header && mo.dot, JSON.stringify({m,l,mo}));
+    if(savedB===null) localStorage.removeItem(BACKUP_KEY); else localStorage.setItem(BACKUP_KEY,savedB);
+    Store.state=ss; App.tab=st;
+  })();
   assert('backup: file name is always the same', typeof backupFileName==='function' && backupFileName()===BACKUP_FILE_NAME && BACKUP_FILE_NAME==='Loadout-backup.json' && !/\d{4}-\d\d/.test(backupFileName()), typeof backupFileName==='function'?backupFileName():'missing');
   // try/finally: even if a test throws, the real inventory in localStorage is put back.
   try{
