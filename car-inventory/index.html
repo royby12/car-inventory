@@ -470,6 +470,33 @@ function searchItems(locations, query){
   walk(locations, (l)=>{ (l.items||[]).forEach(it=>{ if(it.name.toLowerCase().includes(q)) out.push({item:it, location:l, path:getPath(locations,l.id).map(x=>x.name).join(' / ')}); }); });
   return out;
 }
+/* ---------- maintenance reminders (per item) ----------
+   item.maint = {on, days, last:'YYYY-MM-DD'}; due when today >= last + days (local calendar days). */
+const MAINT_DEFAULT_DAYS=180, MAINT_MIN_DAYS=1, MAINT_MAX_DAYS=3650;
+const DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
+function todayStr(d=new Date()){ const p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; }
+function dateUTC(s){ const [y,m,d]=s.split('-').map(Number); return Date.UTC(y,m-1,d); }   // UTC midnight: no DST drift
+function addDays(s,n){ return new Date(dateUTC(s)+n*864e5).toISOString().slice(0,10); }
+function daysBetween(a,b){ return Math.round((dateUTC(b)-dateUTC(a))/864e5); }
+function clampDays(n){ const v=Math.round(Number(n)); return Number.isFinite(v) ? Math.min(MAINT_MAX_DAYS, Math.max(MAINT_MIN_DAYS, v)) : MAINT_MAX_DAYS; }
+function maintStatus(it, today=todayStr()){
+  const m=it&&it.maint;
+  if(!m || !m.on || typeof m.days!=='number' || !Number.isFinite(m.days) || typeof m.last!=='string' || !DATE_RE.test(m.last)) return null;
+  const left=daysBetween(today, addDays(m.last, m.days));
+  return {due:left<=0, left};
+}
+function setMaint(it, on, today=todayStr()){
+  const days=it.maint&&Number.isFinite(it.maint.days) ? it.maint.days : MAINT_DEFAULT_DAYS;
+  it.maint = on ? {on:true, days, last:today} : {...(it.maint||{days}), on:false, days};
+}
+function setMaintDays(it, n){ if(!it.maint) it.maint={on:false, days:MAINT_DEFAULT_DAYS, last:todayStr()}; it.maint.days=clampDays(n); }
+function markMaintDone(it, today=todayStr()){ if(it.maint) it.maint.last=today; }
+function dueMaintItems(locations, today=todayStr()){
+  const out=[];
+  walk(locations, l=>{ (l.items||[]).forEach(it=>{ const st=maintStatus(it,today);
+    if(st&&st.due) out.push({item:it, location:l, path:getPath(locations,l.id).map(x=>x.name).join(' / '), overdue:-st.left}); }); });
+  return out.sort((a,b)=>b.overdue-a.overdue);
+}
 // Split a location into two siblings, moving the given item ids into a new sibling.
 function splitLocation(locations, id, newName, itemIds){
   const loc=findLocation(locations,id); if(!loc) return null;
@@ -2071,6 +2098,38 @@ function runSelfTests(){
     assert('backup: reminder only under More, not in the header', !m.header && !l.header && !m.panel && m.dot && mo.panel && !mo.header && mo.dot, JSON.stringify({m,l,mo}));
     if(savedB===null) localStorage.removeItem(BACKUP_KEY); else localStorage.setItem(BACKUP_KEY,savedB);
     Store.state=ss; App.tab=st;
+  })();
+  // maintenance reminders: model
+  (function(){
+    const ok=typeof setMaint==='function';
+    if(!ok){ assert('maint: model functions exist', false, 'missing'); return; }
+    const T='2026-01-10', it={id:'mi',name:'x',qty:1};
+    assert('maint: off/missing → no status', maintStatus(it,T)===null);
+    setMaint(it,true,T);
+    assert('maint: enable sets last=today, default days', it.maint.on===true && it.maint.last===T && it.maint.days===MAINT_DEFAULT_DAYS && MAINT_DEFAULT_DAYS===180);
+    setMaintDays(it,10);
+    const before=maintStatus(it,'2026-01-19'), on=maintStatus(it,'2026-01-20'), after=maintStatus(it,'2026-01-23');
+    assert('maint: due exactly on day N, not before', !before.due && before.left===1 && on.due && on.left===0 && after.due && after.left===-3, JSON.stringify([before,on,after]));
+    setMaintDays(it,20);
+    assert('maint: changing days recomputes from last', !maintStatus(it,'2026-01-23').due && maintStatus(it,'2026-01-23').left===7);
+    markMaintDone(it,'2026-02-01');
+    assert('maint: done resets the count', it.maint.last==='2026-02-01' && maintStatus(it,'2026-02-01').left===20);
+    setMaint(it,false,'2026-02-02');
+    assert('maint: disable keeps days, never due', it.maint.days===20 && maintStatus(it,'2030-01-01')===null);
+    setMaint(it,true,'2026-03-01');
+    assert('maint: re-enable restarts from today with kept days', it.maint.last==='2026-03-01' && it.maint.days===20);
+    setMaintDays(it,0); const lo=it.maint.days; setMaintDays(it,99999); const hi=it.maint.days; setMaintDays(it,'abc'); const bad=it.maint.days;
+    assert('maint: days clamped to 1..3650', lo===1 && hi===3650 && bad===3650, [lo,hi,bad].join());
+    assert('maint: invalid data does not throw and is not due', maintStatus({maint:{on:true,days:'x'}},T)===null && maintStatus({maint:{on:true,days:5}},T)===null && maintStatus({maint:{on:true,days:5,last:'nope'}},T)===null);
+    assert('maint: addDays across DST and months', addDays('2026-03-27',3)==='2026-03-30' && addDays('2026-01-30',2)==='2026-02-01' && daysBetween('2026-03-25','2026-04-01')===7);
+    assert('maint: todayStr is local YYYY-MM-DD', todayStr(new Date(2026,0,5,23,30))==='2026-01-05');
+    const locs=[{id:'L',name:'מגירה',children:[{id:'L2',name:'תא',children:[],items:[
+      {id:'a',name:'A',qty:1,maint:{on:true,days:5,last:'2026-01-01'}},
+      {id:'b',name:'B',qty:1,maint:{on:true,days:2,last:'2026-01-01'}},
+      {id:'c',name:'C',qty:1,maint:{on:true,days:50,last:'2026-01-01'}},
+      {id:'d',name:'D',qty:1,maint:{on:false,days:1,last:'2026-01-01'}}]}],items:[]}];
+    const due=dueMaintItems(locs,'2026-01-10');
+    assert('maint: due list sorted by overdue, with path', due.map(x=>x.item.id).join()==='b,a' && due[0].overdue===7 && due[0].location.id==='L2' && /מגירה/.test(due[0].path), JSON.stringify(due.map(x=>[x.item.id,x.overdue,x.path])));
   })();
   assert('backup: file name is always the same', typeof backupFileName==='function' && backupFileName()===BACKUP_FILE_NAME && BACKUP_FILE_NAME==='Loadout-backup.json' && !/\d{4}-\d\d/.test(backupFileName()), typeof backupFileName==='function'?backupFileName():'missing');
   // try/finally: even if a test throws, the real inventory in localStorage is put back.
