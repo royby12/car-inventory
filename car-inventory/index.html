@@ -2014,10 +2014,12 @@ async function restorePhotos(obj){
     if(typeof u==='string' && u.startsWith('data:image/')) await Photos.put(id, await dataUrlToBlob(u));
   }
 }
+// Always the same name, so saving to iCloud Drive replaces the previous backup instead of piling up files.
+const BACKUP_FILE_NAME='Loadout-backup.json';
+function backupFileName(){ return BACKUP_FILE_NAME; }
 async function exportJson(){
   const json=JSON.stringify(await backupBundle(Store.state),null,2);
-  const d=new Date(), pad=n=>String(n).padStart(2,'0');
-  const name=`car-inventory-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.json`;
+  const name=backupFileName();
   const file=new File([json], name, {type:'application/json'});
   // iPhone: share sheet → "Save to Files" → iCloud Drive.
   if(navigator.canShare && navigator.canShare({files:[file]})){
@@ -2062,6 +2064,7 @@ function runSelfTests(){
   const savedState=Store.state;                 // preserve live state
   const originalBackup=localStorage.getItem(BACKUP_KEY);
   const originalUi=localStorage.getItem(UI_KEY), savedTab=App.tab, savedEdit=App.editMode;
+  assert('backup: file name is always the same', typeof backupFileName==='function' && backupFileName()===BACKUP_FILE_NAME && BACKUP_FILE_NAME==='Loadout-backup.json' && !/\d{4}-\d\d/.test(backupFileName()), typeof backupFileName==='function'?backupFileName():'missing');
   // try/finally: even if a test throws, the real inventory in localStorage is put back.
   try{
   Store.reset(SEED); Store.load();
