@@ -249,6 +249,15 @@
 
   /* sub-location tiles */
   .tiles{display:grid;gap:10px}
+  .tile.arr{outline:1.5px dashed var(--label3);outline-offset:-1.5px}
+  .tile.arr.picked{outline:3px solid var(--tint);outline-offset:-3px;background:color-mix(in srgb,var(--tint) 10%,var(--card))}
+  .arr-cols{display:flex;align-items:center;gap:6px;margin:0 2px 10px;font-size:14px;color:var(--label2)}
+  .arr-cols span{margin-inline-end:4px}
+  .arr-cols .chip-btn{min-width:38px;justify-content:center;padding:0 10px}
+  .arr-cols .chip-btn.on{background:var(--tint);color:#fff}
+  .arr-bar{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--label2)}
+  .arr-bar span{flex:1}
+  .arr-bar .btn{width:auto;padding:0 22px;height:44px}
   .tile{position:relative;background:var(--card);border-radius:14px;padding:12px;min-height:92px;display:flex;flex-direction:column;gap:4px;cursor:pointer;
     transition:transform .12s}
   .tile:active{transform:scale(.97)}
@@ -523,6 +532,20 @@ function migrateMaint(state){
   if(!Array.isArray(m.maintTasks)){ m.maintTasks=[]; changed=true; }
   return changed;
 }
+// Sub-location grid: same columns and order in the location view and the zones view, filled row by row from the right.
+const GRID_VERSION='grid-1';
+function gridColsOf(loc){ const c=loc&&loc.gridCols, n=((loc&&loc.children)||[]).length;
+  return (c>=1&&c<=4) ? c : n===9 ? 3 : n>=2 ? 2 : 1; }
+// One-time: 9 compartments used to be shown column by column; reorder them to row order so they look the same.
+function migrateGrid(state){
+  const m=state.meta||(state.meta={});
+  if(m.gridLayout===GRID_VERSION) return false;
+  walk(state.locations||[], l=>{
+    const k=l.children||[];
+    if(k.length===9 && !l.gridCols){ const out=[]; k.forEach((x,i)=>{ out[(i%3)*3+Math.floor(i/3)]=x; }); l.children=out; l.gridCols=3; }
+  });
+  m.gridLayout=GRID_VERSION; return true;
+}
 // Every active reminder (items + general): late first (most late first), then upcoming (soonest first).
 function maintEntries(state, today=todayStr()){
   const out=[];
@@ -667,8 +690,8 @@ const Store = {
     try{ const raw=localStorage.getItem(STORAGE_KEY); this.state = raw ? JSON.parse(raw) : deepClone(SEED); }
     catch(e){ this.state = deepClone(SEED); }
     if(!this.state || this.state.version!==1) this.state = deepClone(SEED);
-    const a=migrateCarLayout(this.state), b=migrateZones(this.state), c=migrateMaint(this.state);   // one-time: pins → Forester SK drawing; zones; maintenance
-    if(a||b||c) this.save();
+    const a=migrateCarLayout(this.state), b=migrateZones(this.state), c=migrateMaint(this.state), d=migrateGrid(this.state);   // one-time: pins → Forester SK drawing; zones; maintenance; sub-location grid
+    if(a||b||c||d) this.save();
   },
   async init(){
     this.load();
@@ -681,7 +704,7 @@ const Store = {
   },
   mutate(fn){ fn(this.state); this.save(); Backup.noteEdit(); this._emit(); },
   reset(seed){ this.state = deepClone(seed); this.save(); this._emit(); },
-  replaceFromImport(obj){ delete obj._rev; migrateCarLayout(obj); migrateZones(obj); migrateMaint(obj); this.reset(obj); },
+  replaceFromImport(obj){ delete obj._rev; migrateCarLayout(obj); migrateZones(obj); migrateMaint(obj); migrateGrid(obj); this.reset(obj); },
   subscribe(fn){ this._subs.push(fn); },
   _emit(){ this._subs.forEach(f=>f(this.state)); }
 };
@@ -799,6 +822,7 @@ let viewLoc = null;       // currently open location sheet <div class="modal">, 
 let viewCurrentId = null; // location id shown inside the open sheet
 let viewAnimatedFor = null;
 let viewSelected = new Set();  // transient item ids selected for bulk actions (not persisted)
+let viewArranging = false, viewArrPick = null;   // "arrange sub-locations" mode in the location sheet
 let viewSelecting = false;     // multi-select mode in the location sheet
 let viewOpenItem = null;       // item expanded for inline editing
 let listModal = null;     // element the location list renders into (the list tab), or null
@@ -958,7 +982,7 @@ function zoneCellHtml(l, selTop){
   const kids=(l.children||[]).slice(0,9);
   return `<button class="zcell${l.id===selTop?' sel':''}" data-id="${l.id}" style="flex-grow:${zoneWeight(l).toFixed(2)};${l.color?`--dot:${l.color}`:''}" aria-label="${esc(l.name)}">
       <span class="zc-title">${l.icon?esc(l.icon)+' ':''}${esc(l.name)}</span><span class="zc-count">${countItems(l)}</span>
-      ${kids.length?`<span class="zc-grid">${kids.map(k=>`<i><b>${k.icon?esc(k.icon)+' ':''}${esc(k.name)}</b><span>${countItems(k)}</span></i>`).join('')}</span>`:''}
+      ${kids.length?`<span class="zc-grid" style="grid-template-columns:repeat(${gridColsOf(l)},minmax(0,1fr))">${kids.map(k=>`<i data-sub="${k.id}"><b>${k.icon?esc(k.icon)+' ':''}${esc(k.name)}</b><span>${countItems(k)}</span></i>`).join('')}</span>`:''}
       ${App.editMode?'<span class="zc-edit" role="button" aria-label="עריכת מיקום">✎</span>':''}
     </button>`;
 }
@@ -988,7 +1012,8 @@ function renderZonesMap(){
   box.innerHTML=`<div class="zones-car"><div class="zwind"></div>${rowsHtml}</div>`;
   box.querySelectorAll('.zcell').forEach(c=>c.addEventListener('click', e=>{
     if(e.target.closest('.zc-edit')){ e.stopPropagation(); openEditDialog(c.dataset.id); return; }
-    openLocationView(c.dataset.id);
+    const sub=e.target.closest('[data-sub]');
+    openLocationView(sub ? sub.dataset.sub : c.dataset.id);   // a compartment tile opens that sub-location
   }));
   box.querySelectorAll('.zrow-name').forEach(b=>b.addEventListener('click', ()=>openZoneRowMenu(b.dataset.rowname)));
   box.querySelectorAll('.zplus').forEach(b=>b.addEventListener('click', ()=>openCreateLocationDialog(null, {row:b.dataset.row, side:b.dataset.side})));
@@ -1608,14 +1633,14 @@ function headHtml(title){
 /* ---------- Location sheet (navigable) ---------- */
 function openLocationView(id){
   const modal=makeSheet('tall');
-  viewLoc=modal; viewCurrentId=id; viewAnimatedFor=null; viewSelected.clear(); viewSelecting=false; viewOpenItem=null;
+  viewLoc=modal; viewCurrentId=id; viewAnimatedFor=null; viewSelected.clear(); viewSelecting=false; viewOpenItem=null; viewArranging=false; viewArrPick=null;
   modal.closest('.modal-backdrop').addEventListener('click', e=>{
     if(e.target.classList.contains('modal-backdrop')){ viewLoc=null; viewCurrentId=null; renderCarMap(); }
   });
   renderViewBody();
   renderCarMap();
 }
-function navView(id){ viewCurrentId=id; viewSelected.clear(); viewSelecting=false; viewOpenItem=null; renderViewBody(); renderCarMap(); }
+function navView(id){ viewCurrentId=id; viewSelected.clear(); viewSelecting=false; viewOpenItem=null; viewArranging=false; viewArrPick=null; renderViewBody(); renderCarMap(); }
 function updateBulkBar(){
   const bar=viewLoc && viewLoc.querySelector('#bulkbar'); if(!bar) return;
   const n=viewSelected.size;
@@ -1678,26 +1703,31 @@ function renderViewBody(){
     }<span class="sep">‹</span><span class="crumb cur">${esc(loc.name)}</span></div>` : '';
 
   const kids=loc.children||[], n=kids.length, own=(loc.items||[]).length, total=countItems(loc);
-  let gridStyle;
-  if(n===9) gridStyle='grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,auto);grid-auto-flow:column';
-  else if(n>=2) gridStyle='grid-template-columns:repeat(2,1fr)';
-  else gridStyle='grid-template-columns:1fr';
+  const cols=gridColsOf(loc), gridStyle=`grid-template-columns:repeat(${cols},minmax(0,1fr))`;
+  const arranging=viewArranging && n>=2;
   const animate = viewAnimatedFor!==viewCurrentId; viewAnimatedFor=viewCurrentId;
   const subtitle=[loc.category, plural(total,'פריט','פריטים'), n?plural(n,'תת-מיקום','תתי-מיקומים'):''].filter(Boolean).join(' · ');
 
-  const tiles = n ? `<div class="sec-head"><span class="sec-label">תתי-מיקומים</span></div>
+  const tiles = !n ? '' : arranging ? `<div class="sec-head"><span class="sec-label">סידור תתי-מיקומים</span></div>
+    <div class="arr-cols"><span>עמודות</span>${[1,2,3,4].map(k=>`<button class="chip-btn${cols===k?' on':''}" data-cols="${k}">${k}</button>`).join('')}</div>
+    <div class="tiles" style="${gridStyle}">${kids.map(c=>`
+      <div class="tile arr${viewArrPick===c.id?' picked':''}" data-arr="${c.id}">
+        <span class="t-icon">${c.icon||'📁'}</span><b>${esc(c.name)}</b><em>${plural(countItems(c),'פריט','פריטים')}</em>
+      </div>`).join('')}</div>` : `<div class="sec-head"><span class="sec-label">תתי-מיקומים</span></div>
     <div class="tiles${animate?' animate':''}" style="${gridStyle}">${kids.map((c,i)=>`
       <div class="tile" data-nav="${c.id}" style="animation-delay:${i*35}ms">
         <span class="t-icon">${c.icon||'📁'}</span><b>${esc(c.name)}</b><em>${plural(countItems(c),'פריט','פריטים')}</em>
         <button class="t-more" data-submenu="${c.id}" aria-label="פעולות על ${esc(c.name)}">${ic('dots')}</button>
-      </div>`).join('')}</div>` : '';
+      </div>`).join('')}</div>`;
 
   const itemsBlock = (own || !n) ? `
     <div class="sec-head"><span class="sec-label">פריטים${own?` · ${own}`:''}</span>${own?`<button class="sec-link" data-select>${viewSelecting?'סיום':'בחירה'}</button>`:''}</div>
     ${own ? `<ul class="items${viewSelecting?' selecting':''}">${loc.items.map(itemRowHtml).join('')}</ul>`
           : `<div class="group"><div class="muted">אין פריטים כאן עדיין — הוסיפו את הראשון למטה.</div></div>`}` : '';
 
-  const foot = viewSelecting
+  const foot = arranging
+    ? `<div class="arr-bar"><span>${viewArrPick?'עכשיו לחצו על התא שאיתו להחליף':'לחצו על תא, ואז על תא אחר כדי להחליף ביניהם'}</span><button class="btn go" data-arr-done>סיום</button></div>`
+    : viewSelecting
     ? `<div class="bulk-bar" id="bulkbar"><span class="bulk-count"></span>
         <div class="bulk-acts"><button class="chip-btn" data-bulk-move>${ic('move')} העברה</button><button class="chip-btn danger" data-bulk-del>${ic('trash')} מחיקה</button></div></div>`
     : `<form class="add-item" data-add><input placeholder="הוספת פריט…" autocomplete="off" enterkeyhint="done"><button type="submit" aria-label="הוסף">${ic('plus')}</button></form>`;
@@ -1735,10 +1765,19 @@ function wireView(locId){
       {label:'פיצול מיקום',             run:()=>openSplitDialog(locId)},
       {label:'העברה לתוך מיקום אחר',    run:()=>openNestModal(locId)}
     ];
+    if((loc().children||[]).length>=2 && !viewArranging) acts.push({label:'סידור תתי-מיקומים', run:()=>{ viewArranging=true; viewArrPick=null; viewSelecting=false; viewOpenItem=null; renderViewBody(); }});
     if((loc().items||[]).length && !viewSelecting) acts.push({label:'בחירת פריטים', run:()=>{ viewSelecting=true; viewOpenItem=null; renderViewBody(); }});
     actionSheet(loc().name, acts);
   });
   m.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click', ()=>navView(b.dataset.nav)));
+  m.querySelectorAll('[data-cols]').forEach(b=>b.addEventListener('click', ()=>Store.mutate(()=>{ loc().gridCols=+b.dataset.cols; })));
+  m.querySelectorAll('[data-arr]').forEach(t=>t.addEventListener('click', ()=>{
+    const id=t.dataset.arr;
+    if(!viewArrPick || viewArrPick===id){ viewArrPick = viewArrPick===id ? null : id; renderViewBody(); return; }
+    const a=viewArrPick; viewArrPick=null;
+    Store.mutate(()=>{ const k=loc().children, i=k.findIndex(x=>x.id===a), j=k.findIndex(x=>x.id===id); if(i>=0&&j>=0) [k[i],k[j]]=[k[j],k[i]]; });
+  }));
+  m.querySelector('[data-arr-done]')?.addEventListener('click', ()=>{ viewArranging=false; viewArrPick=null; renderViewBody(); });
   m.querySelectorAll('[data-submenu]').forEach(b=>b.addEventListener('click', e=>{
     e.preventDefault(); e.stopPropagation();
     const cid=b.dataset.submenu, child=findLocation(Store.state.locations,cid);
@@ -2300,6 +2339,40 @@ function runSelfTests(){
     document.querySelectorAll('.modal-backdrop').forEach(b=>b.remove());
     if(savedB===null) localStorage.removeItem(BACKUP_KEY); else localStorage.setItem(BACKUP_KEY,savedB);
     Store.state=ss; App.tab=st; [viewLoc,viewCurrentId,viewOpenItem]=sv;
+  })();
+  // sub-location arrangement: shared columns, migration, arrange mode, zones tap
+  (function(){
+    if(typeof migrateGrid!=='function' || typeof gridColsOf!=='function'){ assert('grid: arrangement exists', false, 'missing'); return; }
+    const ss=Store.state, sv=[viewLoc,viewCurrentId,viewOpenItem], savedPref=localStorage.getItem(UI_KEY), st=App.tab, se=App.editMode;
+    const kid=id=>({id,name:id,category:'',x:0,y:0,icon:'',color:'',children:[],items:[]});
+    const colMajor=[]; for(let c=0;c<3;c++) for(let r=0;r<3;r++) colMajor.push(kid('c'+c+'r'+r));   // how the drawer was entered (shown column by column)
+    const S={version:1,meta:{},locations:[{id:'D',name:'מגירה',category:'',x:.5,y:.5,icon:'',color:'',items:[],children:colMajor,zone:{row:'drawer',side:'center',size:'auto'}}]};
+    const r1=migrateGrid(S), order=S.locations[0].children.map(k=>k.id).join(), r2=migrateGrid(S);
+    assert('grid: migration turns column order into row order once', r1===true && r2===false && S.meta.gridLayout==='grid-1' && S.locations[0].gridCols===3 && order==='c0r0,c1r0,c2r0,c0r1,c1r1,c2r1,c0r2,c1r2,c2r2', order);
+    assert('grid: default columns', gridColsOf({children:Array(9).fill(0)})===3 && gridColsOf({children:[1,2,3]})===2 && gridColsOf({children:[1]})===1 && gridColsOf({gridCols:4,children:[1,2]})===4);
+    Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS),maintTasks:[],gridLayout:'grid-1'},locations:deepClone(S.locations)};
+    App.tab='map'; App.editMode=false; UiPref.set({view:'zones'}); renderApp();
+    const zg=document.querySelector('.zcell[data-id="D"] .zc-grid');
+    assert('grid: zones mini grid uses the location columns and order', !!zg && /repeat\(3/.test(zg.getAttribute('style')||'') && [...zg.querySelectorAll('[data-sub]')].map(t=>t.dataset.sub).join()===order);
+    zg.querySelector('[data-sub="c1r1"]').click();
+    assert('grid: tapping a compartment in zones opens it', !!viewLoc && viewCurrentId==='c1r1');
+    navView('D');
+    const tl=viewLoc.querySelector('.tiles');
+    assert('grid: location view uses the same columns, row flow', /repeat\(3/.test(tl.getAttribute('style')) && !/auto-flow:\s*column/.test(tl.getAttribute('style')));
+    viewArranging=true; renderViewBody();
+    assert('grid: arrange mode shows column picker and done, no tile menus', !!viewLoc.querySelector('[data-cols="2"]') && !!viewLoc.querySelector('[data-arr-done]') && !viewLoc.querySelector('.tile [data-submenu]'));
+    viewLoc.querySelector('[data-cols="2"]').click();
+    assert('grid: choosing columns saves', Store.state.locations[0].gridCols===2 && /repeat\(2/.test(viewLoc.querySelector('.tiles').getAttribute('style')));
+    viewLoc.querySelector('.tile[data-arr="c0r0"]').click();
+    assert('grid: first tap marks a tile, no navigation', viewCurrentId==='D' && !!viewLoc.querySelector('.tile[data-arr="c0r0"].picked'));
+    viewLoc.querySelector('.tile[data-arr="c2r2"]').click();
+    const ids=Store.state.locations[0].children.map(k=>k.id);
+    assert('grid: second tap swaps the two', ids[0]==='c2r2' && ids[8]==='c0r0' && !viewLoc.querySelector('.tile.picked'), ids.join());
+    viewLoc.querySelector('[data-arr-done]').click();
+    assert('grid: done leaves arrange mode', viewArranging===false && !!viewLoc.querySelector('.tile [data-submenu]'));
+    closeSheetOf(viewLoc);
+    if(savedPref===null) localStorage.removeItem(UI_KEY); else localStorage.setItem(UI_KEY,savedPref);
+    Store.state=ss; App.tab=st; App.editMode=se; [viewLoc,viewCurrentId,viewOpenItem]=sv; viewArranging=false;
   })();
   assert('backup: file name is always the same', typeof backupFileName==='function' && backupFileName()===BACKUP_FILE_NAME && BACKUP_FILE_NAME==='Loadout-backup.json' && !/\d{4}-\d\d/.test(backupFileName()), typeof backupFileName==='function'?backupFileName():'missing');
   Store.reset(SEED); Store.load();
