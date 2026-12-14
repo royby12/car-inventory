@@ -283,6 +283,11 @@
   .it-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
   .it-name{font-size:16px;overflow-wrap:anywhere}
   .it-note-txt{font-size:13px;color:var(--label2);overflow-wrap:anywhere}
+  .it-grip{flex:none;display:grid;place-items:center;width:34px;height:34px;margin-inline-end:-10px;color:var(--label3);touch-action:none;cursor:grab}
+  .it-grip svg.ic{width:20px;height:20px}
+  .items.reordering .item:not(.dragging){transition:transform .16s ease}
+  .item.dragging{z-index:6;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.25);border-radius:12px}
+  .item.dragging::before,.items.reordering .item::before{display:none}
   .it-qty-badge{font-size:14px;color:var(--label2);font-weight:600;flex:none}
   .it-edit{display:flex;flex-direction:column;gap:10px;padding:2px 16px 14px;animation:fade2 .18s ease}
   @keyframes fade2{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
@@ -844,6 +849,7 @@ const ICONS = {
   search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   more:'<circle cx="12" cy="12" r="9"/><circle cx="8" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.1" fill="currentColor" stroke="none"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
+  grip:'<path d="M5 9h14M5 15h14"/>',
   minus:'<path d="M5 12h14"/>',
   x:'<path d="M6 6l12 12M18 6 6 18"/>',
   dots:'<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
@@ -1690,6 +1696,41 @@ function updateBulkBar(){
   bar.querySelectorAll('[data-bulk-move],[data-bulk-del]').forEach(b=>{ b.disabled=!n; b.style.opacity=n?'':'.4'; });
 }
 
+function reorderList(list, from, to){ const [x]=list.splice(from,1); list.splice(to,0,x); return list; }
+// Drag an item row by its grip: the row follows the finger, the others make room, drop saves the new order.
+function startItemDrag(e, grip, locId){
+  if(e.button>0) return;
+  e.preventDefault(); e.stopPropagation();
+  const row=grip.closest('.item'), list=row.parentElement, rows=[...list.children], from=rows.indexOf(row);
+  const rects=rows.map(r=>r.getBoundingClientRect()), h=rects[from].height;
+  const body=viewLoc.querySelector('.modal-body'), sc0=body.scrollTop, y0=e.clientY;
+  let target=from, started=false, lastY=y0, raf=0;
+  try{ grip.setPointerCapture(e.pointerId); }catch(_){}
+  const place=()=>{
+    const dy=lastY-y0+(body.scrollTop-sc0);
+    row.style.transform=`translateY(${dy}px)`;
+    const mid=rects[from].top+h/2+dy;
+    target=rows.filter((r,i)=>i!==from && rects[i].top+rects[i].height/2<mid).length;
+    rows.forEach((r,i)=>{ if(i===from) return; const s=(i>from&&i<=target)?-h:(i<from&&i>=target)?h:0; r.style.transform=s?`translateY(${s}px)`:''; });
+  };
+  const edge=()=>{   // keep scrolling while the finger rests near the top/bottom edge
+    const b=body.getBoundingClientRect(), d=lastY<b.top+50?-8:lastY>b.bottom-50?8:0;
+    if(d && started){ body.scrollTop+=d; place(); raf=requestAnimationFrame(edge); } else raf=0;
+  };
+  const move=ev=>{
+    lastY=ev.clientY;
+    if(!started){ if(Math.abs(lastY-y0)<3) return; started=true; row.classList.add('dragging'); list.classList.add('reordering'); }
+    place(); if(!raf) raf=requestAnimationFrame(edge);
+  };
+  const end=ev=>{
+    grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end);
+    if(raf) cancelAnimationFrame(raf);
+    rows.forEach(r=>r.style.transform=''); row.classList.remove('dragging'); list.classList.remove('reordering');
+    if(started && ev.type==='pointerup' && target!==from)
+      Store.mutate(()=>{ const loc=findLocation(Store.state.locations, locId); if(loc) reorderList(loc.items, from, target); });
+  };
+  grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+}
 function maintText(st){
   if(!st) return '';
   if(st.left>1) return `הבאה בעוד ${st.left} ימים`;
@@ -1713,6 +1754,7 @@ function itemRowHtml(it){
       ${it.photo?`<span class="it-thumb"><img data-photo="${esc(it.photo)}" alt=""></span>`:''}
       <div class="it-text"><span class="it-name">${esc(it.name)}${wrenchHtml(it)}</span>${it.note?`<span class="it-note-txt">${esc(it.note)}</span>`:''}</div>
       ${qty>1?`<span class="it-qty-badge">×${qty}</span>`:''}
+      ${viewSelecting?'':`<span class="it-grip" role="button" aria-label="גרירה לשינוי הסדר">${ic('grip')}</span>`}
     </div>
     ${open?`<div class="it-edit">
       <div class="it-edit-row"><span>שם</span><input type="text" class="it-name-in" value="${esc(it.name)}" enterkeyhint="done" autocomplete="off" aria-label="שם הפריט"></div>
@@ -1832,9 +1874,11 @@ function wireView(locId){
   const sel=m.querySelector('[data-select]');
   if(sel) sel.addEventListener('click', ()=>{ viewSelecting=!viewSelecting; viewSelected.clear(); viewOpenItem=null; renderViewBody(); });
 
+  m.querySelectorAll('.it-grip').forEach(g=>g.addEventListener('pointerdown', e=>startItemDrag(e, g, locId)));
   m.querySelectorAll('.item').forEach(row=>{
     const itemId=row.dataset.id;
     row.querySelector('.it-main').addEventListener('click', e=>{
+      if(e.target.closest('.it-grip')) return;   // the grip only drags
       if(!viewSelecting && e.target.closest('.it-thumb')){ openPhotoViewer(getItem(itemId).photo); return; }
       if(viewSelecting){   // transient selection, not persisted
         if(viewSelected.has(itemId)) viewSelected.delete(itemId); else viewSelected.add(itemId);
@@ -2447,6 +2491,36 @@ function runSelfTests(){
     assert('gaps: empty state keeps the add button', !!document.querySelector('#gaps-sec .gap-empty') && !!document.getElementById('gap-add'));
     document.querySelectorAll('.modal-backdrop').forEach(b=>b.remove());
     Store.state=ss; App.tab=st;
+  })();
+  // items: drag the grip to reorder
+  (function(){
+    if(typeof reorderList!=='function'){ assert('drag: reorder exists', false, 'missing'); return; }
+    assert('drag: reorderList moves an element', reorderList(['a','b','c','d'],0,2).join()==='b,c,a,d' && reorderList(['a','b','c','d'],3,0).join()==='d,a,b,c' && reorderList(['a','b'],1,1).join()==='a,b');
+    const ss=Store.state, sv=[viewLoc,viewCurrentId,viewOpenItem];
+    const it=id=>({id,name:'פריט '+id,qty:1,note:''});
+    Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS),maintTasks:[],gridLayout:'grid-1',gaps:[]},locations:[
+      {id:'R',name:'תיק',category:'',x:.5,y:.5,icon:'',color:'',children:[],items:['a','b','c','d'].map(it)}]};
+    if(viewLoc) closeSheetOf(viewLoc);
+    openLocationView('R');
+    const grip=id=>viewLoc.querySelector(`.item[data-id="${id}"] .it-grip`);
+    assert('drag: every item has a grip', ['a','b','c','d'].every(id=>!!grip(id)));
+    const ev=(el,type,y)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch',clientX:10,clientY:y,isPrimary:true}));
+    const mid=id=>{ const r=viewLoc.querySelector(`.item[data-id="${id}"]`).getBoundingClientRect(); return r.top+r.height/2; };
+    const g=grip('a'), y0=mid('a');
+    ev(g,'pointerdown',y0); ev(g,'pointermove',y0+5);
+    assert('drag: dragged row is lifted', viewLoc.querySelector('.item[data-id="a"]').classList.contains('dragging'));
+    ev(g,'pointermove',mid('c')+ (mid('c')-mid('b'))*0.3); ev(g,'pointerup',mid('c'));
+    assert('drag: drop after c reorders', Store.state.locations[0].items.map(x=>x.id).join()==='b,c,a,d', Store.state.locations[0].items.map(x=>x.id).join());
+    const g2=grip('d'), y2=mid('d'); ev(g2,'pointerdown',y2); ev(g2,'pointermove',mid('b')-40); ev(g2,'pointerup',mid('b')-40);
+    assert('drag: drag up to the top', Store.state.locations[0].items.map(x=>x.id).join()==='d,b,c,a', Store.state.locations[0].items.map(x=>x.id).join());
+    const g3=grip('b'); ev(g3,'pointerdown',mid('b')); ev(g3,'pointerup',mid('b'));
+    assert('drag: tiny drag changes nothing and does not open the item', Store.state.locations[0].items.map(x=>x.id).join()==='d,b,c,a' && viewOpenItem===null && !viewLoc.querySelector('.item.dragging'));
+    grip('c').click();
+    assert('drag: tapping the grip does not open the item', viewOpenItem===null);
+    viewSelecting=true; renderViewBody();
+    assert('drag: no grips while selecting', !viewLoc.querySelector('.it-grip'));
+    closeSheetOf(viewLoc); viewSelecting=false;
+    Store.state=ss; [viewLoc,viewCurrentId,viewOpenItem]=sv;
   })();
   assert('backup: file name is always the same', typeof backupFileName==='function' && backupFileName()===BACKUP_FILE_NAME && BACKUP_FILE_NAME==='Loadout-backup.json' && !/\d{4}-\d\d/.test(backupFileName()), typeof backupFileName==='function'?backupFileName():'missing');
   Store.reset(SEED); Store.load();
