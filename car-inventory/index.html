@@ -111,7 +111,9 @@
     background:var(--fill);border:2px solid var(--sep);direction:ltr}
   .zwind{height:12px;margin:-12px 22px 2px;border-radius:10px 10px 4px 4px;background:var(--fill2);flex:none}
   .zrow{display:flex;flex-direction:column;gap:3px;min-height:52px;flex-shrink:0}
-  .zrow-name{font-size:11px;font-weight:700;color:var(--label2);direction:rtl;text-align:center;padding:2px 0}
+  .zrow.empty{min-height:0}
+  .zrow-head{display:flex;align-items:center;justify-content:center;gap:4px;direction:rtl}
+  .zrow-name{font-size:11px;font-weight:700;color:var(--label2);direction:rtl;text-align:center;padding:2px 0;min-height:32px}
   .zrow-cells{flex:1;display:flex;gap:6px;direction:ltr}
   .zcells{flex:1;min-width:0;display:flex;gap:6px;direction:ltr}
   .zcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:6px}
@@ -122,8 +124,7 @@
   .zc-title{font-size:13px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word}
   .zc-count{position:absolute;bottom:6px;left:6px;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--dot,var(--tint));color:#fff;
     font-size:11.5px;font-weight:700;display:grid;place-items:center}
-  .zplus{flex:0 0 26px;min-height:46px;border:1.5px dashed var(--label3);border-radius:12px;color:var(--label2);font-size:18px;font-weight:700;display:grid;place-items:center}
-  .zplus.mid{flex:1 1 0}
+  .zplus{flex:none;width:32px;height:32px;border-radius:50%;background:var(--card);color:var(--tint);font-size:17px;font-weight:700;display:grid;place-items:center;box-shadow:0 1px 2px rgba(0,0,0,.08)}
   .zplus:active{background:var(--fill2)}
   .zc-edit{position:absolute;top:-7px;left:-7px;width:24px;height:24px;border-radius:50%;background:var(--orange);color:#fff;font-size:12px;
     display:grid;place-items:center;border:2px solid var(--card);z-index:2}
@@ -149,6 +150,9 @@
     background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
     border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--label2);box-shadow:var(--shadow)}
   .edit-hint b{color:var(--orange)}
+  .edit-hint > span{flex:1}
+  .hint-x{flex:none;width:32px;height:32px;margin:-6px -6px -6px 0;border-radius:50%;display:grid;place-items:center;color:var(--label2)}
+  .hint-x svg.ic{width:16px;height:16px}
 
   .dot{position:absolute;width:44px;height:44px;padding:0;border:0;transform:translate(-50%,-50%) scale(var(--inv,1));transform-origin:center;z-index:5;touch-action:none}
   .dot-icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:21px;
@@ -264,6 +268,8 @@
   .tile .t-icon{font-size:22px;line-height:1}
   .tile b{font-size:14.5px;font-weight:600;line-height:1.25;overflow-wrap:anywhere;padding-inline-end:22px}
   .tile em{font-style:normal;font-size:12.5px;color:var(--label2);margin-top:auto}
+  .tile .t-peek{font-size:12px;line-height:1.3;color:var(--label2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .tile[data-nav]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
   .tile .t-more{position:absolute;top:6px;inset-inline-end:6px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--label2)}
   .tile .t-more:active{background:var(--fill)}
   .tile .t-more svg.ic{width:18px;height:18px}
@@ -826,10 +832,10 @@ const App = { editMode:false, tab:'map' };
 // Device-only UI preferences (never exported with the inventory).
 const UI_KEY = 'car-inventory-ui';
 const UiPref = {
-  get(){ try{ return Object.assign({view:'drawing'}, JSON.parse(localStorage.getItem(UI_KEY))||{}); }catch(e){ return {view:'drawing'}; } },
+  get(){ try{ return Object.assign({view:'zones'}, JSON.parse(localStorage.getItem(UI_KEY))||{}); }catch(e){ return {view:'zones'}; } },
   set(patch){ try{ localStorage.setItem(UI_KEY, JSON.stringify(Object.assign(this.get(), patch))); }catch(e){} }
 };
-function mapView(){ return UiPref.get().view==='zones' ? 'zones' : 'drawing'; }
+function mapView(){ return UiPref.get().view==='drawing' ? 'drawing' : 'zones'; }
 let mapZoom = 1, mapTx = 0, mapTy = 0;   // car-map zoom & pan
 let viewLoc = null;       // currently open location sheet <div class="modal">, or null
 let viewCurrentId = null; // location id shown inside the open sheet
@@ -880,7 +886,8 @@ function renderApp(){
     actions=(App.editMode?`<button class="nav-btn round" id="btn-add-loc" aria-label="מיקום חדש">${ic('plus')}</button>`:'')+
       `<button class="nav-btn ${App.editMode?'on':''}" id="btn-edit">${App.editMode?'סיום':'עריכה'}</button>`;
   } else if(App.tab==='list'){
-    actions=`<button class="nav-btn round" id="btn-add-loc" aria-label="מיקום חדש">${ic('plus')}</button>`;
+    actions=`<button class="nav-btn round" id="btn-add-loc" aria-label="מיקום חדש">${ic('plus')}</button>`+
+      `<button class="nav-btn ${App.editMode?'on':''}" id="btn-edit">${App.editMode?'סיום':'עריכה'}</button>`;
   }
   app.innerHTML = `
     <header class="nav">
@@ -904,9 +911,10 @@ function renderApp(){
 function panelHtml(){
   if(App.tab==='map'){
     const zones=mapView()==='zones';
-    const hint = zones ? '＋ להוספת מיקום, ✎ לעריכה, לחיצה על שם שורה לניהול השורות' : 'גררו נקודה כדי למקם אותה, ✎ לעריכת המיקום';
+    const hint = zones ? '＋ ליד שם השורה להוספת מיקום, ✎ לעריכה, לחיצה על שם השורה לניהול השורות' : 'גררו נקודה כדי למקם אותה, ✎ לעריכת המיקום';
+    const hintKey = zones ? 'hintZonesOff' : 'hintDrawingOff';   // once dismissed, the hint stays away
     return `<section class="panel map-panel${zones&&App.editMode?' editing-zones':''}">
-      ${App.editMode?`<div class="edit-hint">✋ <span><b>מצב עריכה</b> · ${hint}</span></div>`:''}
+      ${App.editMode&&!UiPref.get()[hintKey]?`<div class="edit-hint" data-hint-key="${hintKey}">✋ <span><b>מצב עריכה</b> · ${hint}</span><button class="hint-x" data-hint-x aria-label="הסתרת ההסבר">${ic('x')}</button></div>`:''}
       <div class="view-seg" id="view-seg" role="tablist">
         <button data-view="drawing" class="${zones?'':'on'}">ציור</button><button data-view="zones" class="${zones?'on':''}">אזורים</button>
       </div>
@@ -925,7 +933,7 @@ function panelHtml(){
 
 function switchTab(id){
   if(id===App.tab){ if(id==='search') document.getElementById('sq')?.focus(); return; }
-  App.tab=id; if(id!=='map') App.editMode=false;
+  App.tab=id; App.editMode=false;   // edit mode belongs to the tab it was turned on in
   renderApp();
   if(id==='search') document.getElementById('sq')?.focus();   // still inside the tap → iOS shows the keyboard
 }
@@ -988,6 +996,7 @@ function renderCarMap(){
 }
 
 const ZONE_SIZE_WEIGHT = {s:1, m:1.6, l:2.4};
+const LONG_PRESS_MS = 500;
 function zoneWeight(l){
   const sz=l.zone&&l.zone.size;
   return ZONE_SIZE_WEIGHT[sz] || Math.min(3, Math.max(1, Math.sqrt(countItems(l))/2));
@@ -1011,16 +1020,16 @@ function renderZonesMap(){
       .map((l,i)=>({l,i})).sort((a,b)=>ZONE_SIDES.indexOf(a.l.zone.side)-ZONE_SIDES.indexOf(b.l.zone.side) || a.i-b.i).map(x=>x.l);
     if(!cells.length && !App.editMode) return '';
     const grow=cells.some(l=>(l.children||[]).length) ? 1.6 : 1;   // rows share the height evenly; a row with a compartment grid gets a bit more
-    const plus=(side,mid)=>`<button class="zplus${mid?' mid':''}" data-row="${esc(r.id)}" data-side="${side}" aria-label="מיקום חדש: ${esc(r.name)}, צד ${ZONE_SIDE_LABEL[side]}">＋</button>`;
     // one column per side that has locations (driver left, centre, passenger right); same-side locations stack inside it
     const cols=ZONE_SIDES.map(side=>cells.filter(l=>l.zone.side===side)).filter(c=>c.length)
       .map(c=>`<div class="zcol" style="flex-grow:${Math.max(...c.map(zoneWeight)).toFixed(2)}">${c.map(l=>zoneCellHtml(l, selTop)).join('')}</div>`).join('');
-    const inner = App.editMode
-      ? plus('driver') + (cells.length ? `<div class="zcells">${cols}</div>` : plus('center',true)) + plus('passenger')
-      : `<div class="zcells">${cols}</div>`;
-    return `<div class="zrow" data-row="${esc(r.id)}" style="flex-grow:${grow.toFixed(2)}">
-        ${App.editMode?`<button class="zrow-name" data-rowname="${esc(r.id)}">${esc(r.name)}</button>`:''}
-        <div class="zrow-cells">${inner}</div>
+    // Edit mode: one header line per row (name + a single ＋); an empty row is only that line.
+    const head = App.editMode ? `<div class="zrow-head">
+        <button class="zrow-name" data-rowname="${esc(r.id)}">${esc(r.name)}</button>
+        <button class="zplus" data-row="${esc(r.id)}" aria-label="מיקום חדש: ${esc(r.name)}">＋</button>
+      </div>` : '';
+    return `<div class="zrow${cells.length?'':' empty'}" data-row="${esc(r.id)}" style="flex-grow:${cells.length?grow.toFixed(2):0}">
+        ${head}${cells.length?`<div class="zrow-cells"><div class="zcells">${cols}</div></div>`:''}
       </div>`;
   }).join('');
   box.innerHTML=`<div class="zones-car"><div class="zwind"></div>${rowsHtml}</div>`;
@@ -1030,7 +1039,7 @@ function renderZonesMap(){
     openLocationView(sub ? sub.dataset.sub : c.dataset.id);   // a compartment tile opens that sub-location
   }));
   box.querySelectorAll('.zrow-name').forEach(b=>b.addEventListener('click', ()=>openZoneRowMenu(b.dataset.rowname)));
-  box.querySelectorAll('.zplus').forEach(b=>b.addEventListener('click', ()=>openCreateLocationDialog(null, {row:b.dataset.row, side:b.dataset.side})));
+  box.querySelectorAll('.zplus').forEach(b=>b.addEventListener('click', ()=>openZonePlusMenu(b.dataset.row)));
 }
 
 // Add / edit / delete a known gap (gear still missing).
@@ -1110,6 +1119,14 @@ function promptText(title, value, okText){
     inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); modal.querySelector('#pt-ok').click(); } });
     setTimeout(()=>inp.focus(), 0);
   });
+}
+// The row's single ＋: pick a side, then create the location there.
+function openZonePlusMenu(rowId){
+  const row=Store.state.meta.zoneRows.find(r=>r.id===rowId); if(!row) return;
+  actionSheet(`מיקום חדש · ${row.name}`, ZONE_SIDES.map(side=>({
+    label: side==='center' ? 'באמצע' : `בצד ה${ZONE_SIDE_LABEL[side]}`,
+    run: ()=>openCreateLocationDialog(null, {row:rowId, side})
+  })));
 }
 function openZoneRowMenu(rowId){
   const row=Store.state.meta.zoneRows.find(r=>r.id===rowId); if(!row) return;
@@ -1775,6 +1792,11 @@ function itemRowHtml(it){
   </li>`;
 }
 
+// A peek at what a compartment holds, so "what's in there?" needs no tap.
+function tilePeekHtml(c){
+  const names=(c.items||[]).slice(0,3).map(it=>esc(it.name));
+  return names.length ? `<span class="t-peek">${names.join(' · ')}</span>` : '';
+}
 function renderViewBody(){
   if(!viewLoc) return;
   const loc=findLocation(Store.state.locations, viewCurrentId);
@@ -1800,8 +1822,8 @@ function renderViewBody(){
       </div>`).join('')}</div>` : `<div class="sec-head"><span class="sec-label">תתי-מיקומים</span></div>
     <div class="tiles${animate?' animate':''}" style="${gridStyle}">${kids.map((c,i)=>`
       <div class="tile" data-nav="${c.id}" style="animation-delay:${i*35}ms">
-        <span class="t-icon">${c.icon||'📁'}</span><b>${esc(c.name)}</b><em>${plural(countItems(c),'פריט','פריטים')}</em>
-        <button class="t-more" data-submenu="${c.id}" aria-label="פעולות על ${esc(c.name)}">${ic('dots')}</button>
+        <span class="t-icon">${c.icon||'📁'}</span><b>${esc(c.name)}</b>${tilePeekHtml(c)}<em>${plural(countItems(c),'פריט','פריטים')}</em>
+        ${App.editMode?`<button class="t-more" data-submenu="${c.id}" aria-label="פעולות על ${esc(c.name)}">${ic('dots')}</button>`:''}
       </div>`).join('')}</div>`;
 
   const itemsBlock = (own || !n) ? `
@@ -1862,15 +1884,28 @@ function wireView(locId){
     Store.mutate(()=>{ const k=loc().children, i=k.findIndex(x=>x.id===a), j=k.findIndex(x=>x.id===id); if(i>=0&&j>=0) [k[i],k[j]]=[k[j],k[i]]; });
   }));
   m.querySelector('[data-arr-done]')?.addEventListener('click', ()=>{ viewArranging=false; viewArrPick=null; renderViewBody(); });
-  m.querySelectorAll('[data-submenu]').forEach(b=>b.addEventListener('click', e=>{
-    e.preventDefault(); e.stopPropagation();
-    const cid=b.dataset.submenu, child=findLocation(Store.state.locations,cid);
+  const subMenu=cid=>{
+    const child=findLocation(Store.state.locations,cid); if(!child) return;
     actionSheet(child.name, [
       {label:'פתיחה', run:()=>navView(cid)},
       {label:'הוצאה ממיקום האב', run:()=>promoteSub(locId, cid)},
       {label:'מחיקה', danger:true, run:()=>deleteSub(cid)}
     ]);
+  };
+  m.querySelectorAll('[data-submenu]').forEach(b=>b.addEventListener('click', e=>{
+    e.preventDefault(); e.stopPropagation(); subMenu(b.dataset.submenu);
   }));
+  // Long-press (or right-click) a compartment for the same menu, without edit mode.
+  m.querySelectorAll('.tile[data-nav]').forEach(t=>{
+    let timer=null, x0=0, y0=0;
+    const cancel=()=>{ clearTimeout(timer); timer=null; };
+    t.addEventListener('pointerdown', e=>{ x0=e.clientX; y0=e.clientY; cancel();
+      timer=setTimeout(()=>{ timer=null; t._longPressed=true; subMenu(t.dataset.nav); }, LONG_PRESS_MS); });
+    t.addEventListener('pointermove', e=>{ if(timer && Math.hypot(e.clientX-x0,e.clientY-y0)>10) cancel(); });
+    ['pointerup','pointercancel','pointerleave'].forEach(ev=>t.addEventListener(ev, cancel));
+    t.addEventListener('contextmenu', e=>{ e.preventDefault(); cancel(); subMenu(t.dataset.nav); });
+    t.addEventListener('click', e=>{ if(t._longPressed){ t._longPressed=false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  });
   const sel=m.querySelector('[data-select]');
   if(sel) sel.addEventListener('click', ()=>{ viewSelecting=!viewSelecting; viewSelected.clear(); viewOpenItem=null; renderViewBody(); });
 
@@ -2193,7 +2228,7 @@ function renderListBody(){
     return `<div class="cat-head">`+
         `<button class="cat-label${collapsed?' collapsed':''}" data-cat="${esc(cat)}">`+
           `<span class="cat-chevron">${ic('down')}</span><span class="cat-name">${esc(cat)}</span><span class="cat-count">· ${plural(catItems,'פריט','פריטים')}</span></button>`+
-        `<button class="cat-edit" data-catedit="${esc(cat)}">שינוי שם</button>`+
+        (App.editMode?`<button class="cat-edit" data-catedit="${esc(cat)}">שינוי שם</button>`:'')+
       `</div>`+
       `<div class="tree"${collapsed?' hidden':''}>${list.map(rowFor).join('')}</div>`;
   }).join('');
@@ -2250,6 +2285,8 @@ function wireToolbar(){
   if(ed) ed.addEventListener('click', ()=>{ App.editMode=!App.editMode; renderApp(); });
   const addLocBtn=document.getElementById('btn-add-loc');
   if(addLocBtn) addLocBtn.addEventListener('click', ()=>openCreateLocationDialog());
+  const hintX=document.querySelector('[data-hint-x]');
+  if(hintX) hintX.addEventListener('click', ()=>{ const h=hintX.closest('.edit-hint'); UiPref.set({[h.dataset.hintKey]:true}); h.remove(); });
   document.getElementById('file-import').addEventListener('change', importJson);
 }
 // The backup file = the inventory + every item photo (data URLs), so iCloud holds the pictures too.
@@ -2455,7 +2492,17 @@ function runSelfTests(){
     const ids=Store.state.locations[0].children.map(k=>k.id);
     assert('grid: second tap swaps the two', ids[0]==='c2r2' && ids[8]==='c0r0' && !viewLoc.querySelector('.tile.picked'), ids.join());
     viewLoc.querySelector('[data-arr-done]').click();
-    assert('grid: done leaves arrange mode', viewArranging===false && !!viewLoc.querySelector('.tile [data-submenu]'));
+    assert('grid: done leaves arrange mode', viewArranging===false && !!viewLoc.querySelector('.tile[data-nav]'));
+    assert('tiles: no ⋯ menu outside edit mode', !viewLoc.querySelector('.tile [data-submenu]'));
+    App.editMode=true; renderViewBody();
+    assert('tiles: ⋯ menu shows in edit mode', !!viewLoc.querySelector('.tile [data-submenu]'));
+    App.editMode=false; renderViewBody();
+    viewLoc.querySelector('.tile[data-nav="c0r0"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+    const asb=[...document.querySelectorAll('.as-bd')].pop();
+    assert('tiles: long-press / right-click opens the compartment menu', !!asb && asb.querySelector('.as-title')?.textContent==='c0r0' && viewCurrentId==='D');
+    asb?.remove();
+    const pk=tilePeekHtml({items:[{name:'א'},{name:'<ב>'},{name:'ג'},{name:'ד'}]});
+    assert('tiles: peek shows the first three item names, escaped', pk.includes('א · &lt;ב&gt; · ג') && !pk.includes('ד') && tilePeekHtml({items:[]})==='', pk);
     closeSheetOf(viewLoc);
     if(savedPref===null) localStorage.removeItem(UI_KEY); else localStorage.setItem(UI_KEY,savedPref);
     Store.state=ss; App.tab=st; App.editMode=se; [viewLoc,viewCurrentId,viewOpenItem]=sv; viewArranging=false;
@@ -2661,8 +2708,11 @@ function runSelfTests(){
     assert('list: collapse hides tree (computed)', !shown(treeOf('פנים')), 'collapsed tree still visible');
     listModal.querySelector('[data-cat="פנים"]').click();          // expand
     assert('list: expand shows tree again', shown(treeOf('פנים')), 'expand did not show tree');
-    // rename category through the edit dialog
+    assert('list: no rename links outside edit mode', !listModal.querySelector('[data-catedit]'));
+    // rename category through the edit dialog (edit mode)
+    const savedEditL=App.editMode; App.editMode=true; renderListBody();
     listModal.querySelector('[data-catedit="תא מטען"]').click();
+    App.editMode=savedEditL;
     const dlg=[...document.querySelectorAll('.modal-backdrop')].pop();
     dlg.querySelector('#cat-name').value='מטען';
     dlg.querySelector('#cat-save').click();
@@ -2795,6 +2845,16 @@ function runSelfTests(){
     const ok1=!!document.querySelector('.zones-car') && !document.querySelector('#viewport .dot') && UiPref.get().view==='zones' && !document.getElementById('z-in');
     document.querySelector('#view-seg [data-view="drawing"]').click();
     assert('zones: toggle switches view and persists', ok1 && !!document.querySelector('#car-map .dot') && UiPref.get().view==='drawing');
+    localStorage.removeItem(UI_KEY);
+    assert('zones: zones is the default view on a fresh device', mapView()==='zones');
+    App.editMode=true; renderApp();
+    const hx=document.querySelector('.edit-hint [data-hint-x]');
+    hx?.click();
+    const hintGone=!document.querySelector('.edit-hint'); renderApp();
+    assert('edit hint: ✕ hides it and it stays hidden', !!hx && hintGone && !document.querySelector('.edit-hint') && UiPref.get().hintZonesOff===true);
+    switchTab('list');
+    assert('edit mode: switching tabs leaves edit mode', App.editMode===false && !!document.getElementById('btn-edit'));
+    App.tab='map'; App.editMode=false;
     UiPref.set({view:'zones'}); renderApp();
     const rowsShown=[...document.querySelectorAll('.zrow')];
     const namesVisible=[...document.querySelectorAll('.zrow-name')].filter(n=>n.offsetParent!==null).length;
@@ -2840,10 +2900,13 @@ function runSelfTests(){
       {id:'m1',name:'M1',category:'כללי',x:.5,y:.6,icon:'',color:'',children:[],items:[],zone:{row:'front',side:'driver',size:'auto'}}]}; };
     fresh(); App.tab='map'; App.editMode=true; UiPref.set({view:'zones'}); renderApp();
     const rowsEls=[...document.querySelectorAll('.zrow')];
-    const allPlus=rowsEls.every(r=>r.querySelector('.zplus[data-side="driver"]') && r.querySelector('.zplus[data-side="passenger"]'));
-    const emptyCenter=!!document.querySelector('.zrow[data-row="dash"] .zplus[data-side="center"]') && !document.querySelector('.zrow[data-row="front"] .zplus[data-side="center"]');
-    assert('zones: edit mode shows all rows with plus buttons', rowsEls.length===DEFAULT_ZONE_ROWS.length && allPlus && emptyCenter, rowsEls.length+' '+allPlus+' '+emptyCenter);
-    document.querySelector('.zplus[data-row="dash"][data-side="driver"]').click();
+    const onePlus=rowsEls.every(r=>r.querySelectorAll('.zplus').length===1 && r.querySelector('.zrow-head .zplus'));
+    const emptyCollapsed=document.querySelector('.zrow[data-row="dash"]').classList.contains('empty') && !document.querySelector('.zrow[data-row="dash"] .zrow-cells') && !document.querySelector('.zrow[data-row="front"]').classList.contains('empty');
+    assert('zones: edit mode shows every row with a single plus; empty rows are just a header', rowsEls.length===DEFAULT_ZONE_ROWS.length && onePlus && emptyCollapsed, rowsEls.length+' '+onePlus+' '+emptyCollapsed);
+    document.querySelector('.zplus[data-row="dash"]').click();
+    const sideSheet=[...document.querySelectorAll('.as-bd')].pop();
+    assert('zones: row plus asks for a side', !!sideSheet && sideSheet.querySelectorAll('[data-i]').length===3);
+    sideSheet.querySelector('[data-i="0"]').click();   // driver side
     let m=lastSheet(); m.querySelector('#lm-name').value='תיבת פיוזים'; m.querySelector('#lm-create').click();
     const fz=Store.state.locations.find(l=>l.name==='תיבת פיוזים');
     assert('zones: plus creates location in that row and side', fz && fz.zone.row==='dash' && fz.zone.side==='driver' && fz.zone.size==='auto' && fz.x===.3 && fz.y===.40, JSON.stringify(fz&&{z:fz.zone,x:fz.x,y:fz.y}));
