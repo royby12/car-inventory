@@ -314,6 +314,12 @@
   .field .mtt-unit{min-width:0;color:var(--label2);font-size:15px}
   .mt-status.late{color:var(--orange);font-weight:600}
   .mt-line .chip-btn{margin-inline-start:auto}
+  .item.out .it-name{color:var(--label2)}
+  .item.out .it-thumb{opacity:.5}
+  .out-tag{display:inline-block;margin-inline-start:6px;padding:1px 7px;border-radius:99px;background:var(--fill2);color:var(--label2);font-size:12px;font-weight:600;vertical-align:1px}
+  .it-edit-row.out-row > span:first-child{width:auto}
+  .out-entry .chip-btn{flex:none}
+  .out-entry .r-text small{white-space:normal}
   .it-wrench{font-size:13px;margin-inline-start:4px;filter:saturate(1.4)}
   .chip-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:99px;background:var(--fill);font-size:14px;font-weight:600;color:var(--tint)}
   .chip-btn.danger{color:var(--red)}
@@ -502,6 +508,19 @@ function migrateGaps(state){
   if(!Array.isArray(m.gaps)){ m.gaps=[]; changed=true; }
   m.gaps.forEach(g=>{ if(!g.id){ g.id=uid('gap'); changed=true; } });
   return changed;
+}
+// Out of the car: a whole item can be taken out (it.out = the date it left) and put back.
+function setOut(it, on, today=todayStr()){ if(on) it.out=today; else delete it.out; }
+function outSinceText(since, today=todayStr()){
+  const d=Math.max(0, daysBetween(since, today));
+  return d===0 ? 'בחוץ מהיום' : d===1 ? 'בחוץ מאתמול' : `בחוץ כבר ${d} ימים`;
+}
+// Everything that is out, longest out first.
+function outEntries(state, today=todayStr()){
+  const out=[];
+  walk(state.locations||[], l=>{ (l.items||[]).forEach(it=>{ if(it.out)
+    out.push({id:it.id, name:it.name, since:it.out, locId:l.id, sub:getPath(state.locations,l.id).map(x=>x.name).join(' / '), icon:l.icon||getPath(state.locations,l.id)[0]?.icon||'📦', ref:it}); }); });
+  return out.sort((a,b)=>a.since<b.since?-1:a.since>b.since?1:0);
 }
 // Every active reminder (items + general): late first (most late first), then upcoming (soonest first).
 function maintEntries(state, today=todayStr()){
@@ -872,8 +891,9 @@ function renderStats(){
   const {items, locs}=inventoryCounts();
   const el=document.getElementById('stats');
   if(el){
-    el.textContent = App.tab==='map'    ? `${plural(items,'פריט','פריטים')} · ${plural(locs,'מיקום','מיקומים')}`
-                   : `גיבוי, פערים ותזכורות`;
+    const nOut=outEntries(Store.state).length;
+    el.textContent = App.tab==='map'    ? `${plural(items,'פריט','פריטים')} · ${plural(locs,'מיקום','מיקומים')}${nOut?` · ${nOut} בחוץ`:''}`
+                   : `מה בחוץ, תזכורות, גיבוי ופערים`;
   }
   const moreTab=document.querySelector('[data-tab="more"]');
   if(moreTab){
@@ -1289,7 +1309,7 @@ function renderSearchResults(){
          const top=getPath(locs,x.location.id)[0];
          return `<button class="row result" data-id="${x.location.id}">
            <span class="r-icon">${x.location.icon||top?.icon||'📦'}</span>
-           <span class="r-text"><span>${highlight(x.item.name,q)}${wrenchHtml(x.item)}${(x.item.qty||1)>1?` <span class="it-qty-badge">×${x.item.qty}</span>`:''}</span><small>${esc(x.path)}</small></span>
+           <span class="r-text"><span>${highlight(x.item.name,q)}${wrenchHtml(x.item)}${outTagHtml(x.item)}${(x.item.qty||1)>1?` <span class="it-qty-badge">×${x.item.qty}</span>`:''}</span><small>${esc(x.path)}</small></span>
            ${ic('chev','chev')}</button>`;
        }).join('')}</div>` : '';
     res.innerHTML = locHtml+itemHtml || `<div class="muted">לא נמצא פריט או מיקום בשם "${esc(q)}".</div>`;
@@ -1314,7 +1334,15 @@ function renderMore(){
       ${ents.length?'':'<div class="row mt-empty"><span class="r-text"><small>אין תזכורות עדיין. הפעילו "תחזוקה" בעריכת פריט, או הוסיפו תזכורת כללית.</small></span></div>'}
       <button class="row" id="mt-add"><span class="r-icon green">${ic('plus')}</span><span class="r-text"><span>תזכורת כללית</span></span></button>
     </div></div>`;
-  p.innerHTML=`${stale?backupChip():''}${maintHtml}
+  const outs=outEntries(Store.state);
+  const outHtml=outs.length?`<div id="out-sec"><div class="sec-head"><span class="sec-label">מחוץ לרכב</span></div>
+    <div class="group">${outs.map(o=>`<div class="row out-entry" role="button" tabindex="0" data-id="${esc(o.id)}" data-loc="${esc(o.locId)}">
+        <span class="r-icon gray">${esc(o.icon)}</span>
+        <span class="r-text"><span>${esc(o.name)}</span><small>${esc(o.sub)} · ${outSinceText(o.since)}</small></span>
+        <button class="chip-btn" data-out-return>החזרתי</button></div>`).join('')}
+      ${outs.length>1?`<button class="row" id="out-all"><span class="r-icon green">${ic('restore')}</span><span class="r-text"><span>החזרתי הכל לרכב</span></span></button>`:''}
+    </div></div>`:'';
+  p.innerHTML=`${stale?backupChip():''}${outHtml}${maintHtml}
     <div class="sec-head"><span class="sec-label">גיבוי ושחזור</span></div>
     <div class="group">
       <button class="row" id="btn-export"><span class="r-icon blue">${ic('cloud')}</span>
@@ -1348,6 +1376,17 @@ function renderMore(){
     if(r.dataset.kind==='item'){ openLocationView(r.dataset.loc); viewOpenItem=r.dataset.id; renderViewBody(); }
     else openMaintTaskDialog(r.dataset.id);
   }));
+  p.querySelectorAll('.out-entry').forEach(r=>r.addEventListener('click', e=>{
+    const it=outEntries(Store.state).find(o=>o.id===r.dataset.id)?.ref;
+    if(e.target.closest('[data-out-return]')){ e.stopPropagation(); if(it) Store.mutate(()=>setOut(it,false)); return; }
+    openLocationView(r.dataset.loc); viewOpenItem=r.dataset.id; renderViewBody();
+  }));
+  p.querySelector('#out-all')?.addEventListener('click', ()=>{
+    const n=outEntries(Store.state).length;
+    confirmDialog(`להחזיר לרכב את כל ${n} הפריטים שבחוץ?`,{okText:'החזרתי הכל'}).then(ok=>{
+      if(ok) Store.mutate(st=>walk(st.locations, l=>(l.items||[]).forEach(it=>setOut(it,false))));
+    });
+  });
   p.querySelector('#mt-add').addEventListener('click', ()=>openMaintTaskDialog(null));
   p.querySelectorAll('.gap-row').forEach(r=>r.addEventListener('click', ()=>openGapDialog(r.dataset.id)));
   p.querySelector('#gap-add').addEventListener('click', ()=>openGapDialog(null));
@@ -1485,13 +1524,14 @@ function maintRowHtml(it){
     ${on?`<div class="mt-line">כל <input type="number" class="mt-days" data-mt-days min="${MAINT_MIN_DAYS}" max="${MAINT_MAX_DAYS}" inputmode="numeric" enterkeyhint="done" value="${m.days}" aria-label="מספר ימים"> ימים
       <button class="chip-btn" data-mt-done>✓ בוצע</button></div>`:''}`;
 }
+const outTagHtml=it=>it.out ? '<span class="out-tag">בחוץ</span>' : '';
 const wrenchHtml=it=>maintStatus(it)?.due ? '<span class="it-wrench" title="דורש תחזוקה" aria-label="דורש תחזוקה">🔧</span>' : '';
 function itemRowHtml(it){
   const sel=viewSelected.has(it.id), open=!viewSelecting && viewOpenItem===it.id, qty=it.qty||1;
-  return `<li class="item${sel?' selected':''}${open?' open':''}" data-id="${it.id}">
+  return `<li class="item${sel?' selected':''}${open?' open':''}${it.out?' out':''}" data-id="${it.id}">
     <div class="it-main">${viewSelecting?'<span class="it-check"></span>':''}
       ${it.photo?`<span class="it-thumb"><img data-photo="${esc(it.photo)}" alt=""></span>`:''}
-      <div class="it-text"><span class="it-name">${esc(it.name)}${wrenchHtml(it)}</span>${it.note?`<span class="it-note-txt">${esc(it.note)}</span>`:''}</div>
+      <div class="it-text"><span class="it-name">${esc(it.name)}${wrenchHtml(it)}${outTagHtml(it)}</span>${it.note?`<span class="it-note-txt">${esc(it.note)}</span>`:''}</div>
       ${qty>1?`<span class="it-qty-badge">×${qty}</span>`:''}
       ${viewSelecting?'':`<span class="it-grip" role="button" aria-label="גרירה לשינוי הסדר">${ic('grip')}</span>`}
     </div>
@@ -1499,6 +1539,9 @@ function itemRowHtml(it){
       <div class="it-edit-row"><span>שם</span><input type="text" class="it-name-in" value="${esc(it.name)}" enterkeyhint="done" autocomplete="off" aria-label="שם הפריט"></div>
       <div class="it-edit-row"><span>כמות</span>
         <div class="stepper"><button data-dec aria-label="פחות">${ic('minus')}</button><input type="number" class="it-qty" min="1" inputmode="numeric" value="${qty}"><button data-inc aria-label="יותר">${ic('plus')}</button></div></div>
+      <div class="it-edit-row out-row"><span>מחוץ לרכב</span>
+        ${it.out?`<span class="mt-status">${outSinceText(it.out).replace(/^בחוץ /,'')}</span>`:''}
+        <button class="switch${it.out?' on':''}" data-out-toggle role="switch" aria-checked="${!!it.out}" aria-label="הפריט מחוץ לרכב"><i></i></button></div>
       <div class="it-edit-row"><span>הערה</span><input type="text" class="it-note" placeholder="הוסיפו הערה" value="${esc(it.note||'')}"></div>
       <div class="it-edit-row"><span>תמונה</span>
         ${it.photo?`<button class="ph-box" data-ph-view aria-label="הצגת התמונה"><img data-photo="${esc(it.photo)}" alt=""></button>
@@ -1661,6 +1704,7 @@ function wireView(locId){
       Store.mutate(()=>{ getItem(itemId).name=v; });
     });
     row.querySelectorAll('.it-name-in,.it-note').forEach(inp=>inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); inp.blur(); } }));
+    row.querySelector('[data-out-toggle]').addEventListener('click', ()=>Store.mutate(()=>{ const it=getItem(itemId); setOut(it, !it.out); }));
     row.querySelector('[data-mt-toggle]').addEventListener('click', ()=>Store.mutate(()=>{ const it=getItem(itemId); setMaint(it, !(it.maint&&it.maint.on)); }));
     const mtDays=row.querySelector('[data-mt-days]');
     if(mtDays){
@@ -2626,6 +2670,57 @@ function runSelfTests(){
     assert('maint: wrench in search results for overdue item', !!document.querySelector('#sres .it-wrench'));
     searchQuery=savedQ; searchOpen=false;
     closeSheetOf(viewLoc); viewLoc=savedViewLoc; viewCurrentId=savedViewId; viewOpenItem=savedOpen;
+  })();
+
+  // out of the car: an item can be taken out (whole item) and put back; one list of everything that is out
+  (function(){
+    const ss=Store.state, st=App.tab, se=App.editMode, sv=[viewLoc,viewCurrentId,viewOpenItem], sq=[searchQuery,searchOpen];
+    const T=todayStr();
+    const fresh=()=>{ Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS),maintTasks:[],gaps:[]},locations:[
+      {id:'L',name:'מגירה',category:'',x:.5,y:.5,icon:'🗄️',color:'',zone:{row:'drawer',side:'center',size:'auto'},items:[{id:'a',name:'פנס',qty:2,note:''}],children:[
+        {id:'L2',name:'תא ימין',category:'',x:0,y:0,icon:'',color:'',children:[],items:[{id:'b',name:'כבלים',qty:1,note:'',out:addDays(T,-3)}]}]}]}; };
+    fresh();
+    const a=()=>findLocation(Store.state.locations,'L').items[0];
+    setOut(a(), true, T);
+    let e=outEntries(Store.state, T);
+    assert('out: model marks and lists, longest out first', a().out===T && e.map(x=>x.id).join()==='b,a' && e[0].sub==='מגירה / תא ימין' && e[0].locId==='L2', JSON.stringify(e.map(x=>[x.id,x.sub])));
+    assert('out: wording', outSinceText(T,T)==='בחוץ מהיום' && outSinceText(addDays(T,-1),T)==='בחוץ מאתמול' && outSinceText(addDays(T,-3),T)==='בחוץ כבר 3 ימים');
+    setOut(a(), false);
+    assert('out: put back clears it', !('out' in a()) && outEntries(Store.state,T).length===1);
+    // item editor switch + row look
+    if(viewLoc) closeSheetOf(viewLoc);
+    App.tab='map'; App.editMode=false; searchOpen=false; searchQuery=''; renderApp();
+    openLocationView('L'); viewOpenItem='a'; renderViewBody();
+    const row=()=>viewLoc.querySelector('.item[data-id="a"]');
+    assert('out: editor has an off switch', !!row().querySelector('[data-out-toggle]') && row().querySelector('[data-out-toggle]').getAttribute('aria-checked')==='false');
+    row().querySelector('[data-out-toggle]').click();
+    assert('out: switch takes the item out', a().out===T && /מהיום/.test(row().querySelector('.out-row').textContent), row().querySelector('.out-row')?.textContent);
+    viewOpenItem=null; renderViewBody();
+    assert('out: row is dimmed and tagged', row().classList.contains('out') && !!row().querySelector('.out-tag'));
+    closeSheetOf(viewLoc); viewLoc=null; viewCurrentId=null;
+    assert('out: header counts what is out', /· 2 בחוץ/.test(document.getElementById('stats').textContent), document.getElementById('stats').textContent);
+    searchQuery='כבל'; searchOpen=true; renderApp();
+    assert('out: tag in search results', !!document.querySelector('#sres .result .out-tag'));
+    searchQuery=''; searchOpen=false;
+    // the list under More
+    switchTab('more');
+    const outRows=()=>[...document.querySelectorAll('#out-sec .out-entry')];
+    assert('out: More lists everything out', outRows().map(r=>r.dataset.id).join()==='b,a' && /בחוץ כבר 3 ימים/.test(outRows()[0].textContent));
+    outRows()[1].querySelector('[data-out-return]').click();
+    assert('out: return from the list puts it back', !a().out && outRows().map(r=>r.dataset.id).join()==='b');
+    document.getElementById('out-all')?.click();
+    assert('out: one item needs no return-all button', !document.getElementById('out-all') && !document.querySelector('.confirm-bd'));
+    setOut(a(), true, T); renderStats();
+    document.getElementById('out-all').click();
+    const cb=document.querySelector('.confirm-bd');
+    assert('out: return-all asks first', !!cb && outEntries(Store.state).length===2);
+    cb?.remove();
+    outRows()[0].click();
+    assert('out: tapping an entry opens its location with the item open', viewCurrentId==='L2' && viewOpenItem==='b');
+    closeSheetOf(viewLoc);
+    switchTab('map');
+    assert('out: More hides the section when nothing is out', (Store.mutate(st=>walk(st.locations,l=>(l.items||[]).forEach(it=>setOut(it,false)))), switchTab('more'), !document.getElementById('out-sec')));
+    Store.state=ss; App.tab=st; App.editMode=se; [viewLoc,viewCurrentId,viewOpenItem]=sv; [searchQuery,searchOpen]=sq;
   })();
 
   }catch(err){
