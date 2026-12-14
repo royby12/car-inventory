@@ -67,10 +67,9 @@
   .nav-btn:active{background:rgba(255,255,255,.24)}
   .nav-btn.on{background:#fff;color:var(--nav1)}
   /* hit areas: small controls keep their look but take a 44pt tap */
-  .nav-btn,.view-seg button,.zplus,.hint-x{position:relative}
-  .nav-btn::after,.view-seg button::after,.zplus::after,.hint-x::after,.tile .t-more::after{content:'';position:absolute}
+  .nav-btn,.zplus,.hint-x{position:relative}
+  .nav-btn::after,.zplus::after,.hint-x::after,.tile .t-more::after{content:'';position:absolute}
   .nav-btn::after{inset:-5px -3px}
-  .view-seg button::after{inset:-8px 0}
   .zplus::after,.hint-x::after{inset:-6px}
   .tile .t-more::after{inset:-7px}
   .nav-btn.round{width:34px;padding:0;justify-content:center}
@@ -103,18 +102,18 @@
 
   /* ===== Map ===== */
   .map-panel{background:var(--map-bg)}
-  .map-viewport{position:absolute;inset:0;overflow:hidden;touch-action:none;display:grid;place-items:center;cursor:grab}
-  .map-viewport:active{cursor:grabbing}
-  #car-map{width:100%;height:100%;display:grid;place-items:center;transform-origin:0 0;will-change:transform}
-  /* view toggle (drawing | zones) */
-  .view-seg{position:absolute;top:10px;inset-inline-end:10px;z-index:9;display:flex;background:var(--fill);border-radius:9px;padding:2px;
-    box-shadow:0 1px 6px rgba(0,0,0,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-  .view-seg button{height:28px;padding:0 12px;border-radius:7px;font-size:13px;font-weight:600;color:var(--label)}
-  .view-seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+  /* car screen: search bar on top; while searching, results replace the map */
+  .car-search{position:absolute;top:0;inset-inline:0;z-index:9;display:flex;align-items:center;gap:10px;padding:10px 14px 6px;background:var(--map-bg)}
+  .car-search .search-box{flex:1}
+  .sq-cancel{display:none;flex:none;min-height:44px;font-size:17px;color:var(--tint)}
+  .searching .sq-cancel{display:block}
+  .search-scroll{display:none;position:absolute;top:56px;bottom:0;inset-inline:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px 28px;background:var(--bg)}
+  .searching .search-scroll{display:block}
+  .searching .zones-scroll{display:none}
+  .r-count{color:var(--label2);font-size:15px;flex:none}
   /* zones view */
-  .zones-mode::before{content:'';position:absolute;top:0;inset-inline:0;height:52px;z-index:8;pointer-events:none;
-    background:linear-gradient(var(--bg) 62%,color-mix(in srgb,var(--bg) 0%,transparent))}
-  .zones-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:50px 14px 12px}
+  .zones-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:12px 14px}
+  .has-search .zones-scroll{top:56px;padding-top:4px}
   .editing-zones .zones-scroll{padding-bottom:84px}
   .zones-car{min-height:100%;display:flex;flex-direction:column;gap:6px;padding:22px 10px 12px;border-radius:64px 64px 30px 30px;
     background:var(--fill);border:2px solid var(--sep);direction:ltr}
@@ -137,24 +136,19 @@
   .zplus:active{background:var(--fill2)}
   .zc-edit{position:absolute;top:-7px;left:-7px;width:24px;height:24px;border-radius:50%;background:var(--orange);color:#fff;font-size:12px;
     display:grid;place-items:center;border:2px solid var(--card);z-index:2}
+  .editing-zones .zcell{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .zcell.zdragging{z-index:20;pointer-events:none;box-shadow:0 12px 30px rgba(0,0,0,.28);transition:box-shadow .15s}
+  .zcell.zdrop{border-color:var(--tint);background:color-mix(in srgb,var(--tint) 12%,var(--card))}
+  .zone-dragging .zcell:not(.zdragging){transition:background .12s,border-color .12s}
   .editing-zones .zrow-name{text-decoration:underline dotted;text-underline-offset:3px}
   .seg-pick{display:flex;gap:6px}
-  .seg-pick button{flex:1;height:34px;border-radius:9px;background:var(--fill);font-size:14px;font-weight:600;color:var(--label)}
+  .field > .seg-pick{flex:1;min-width:0}
+  .seg-pick button{flex:1;min-width:0;padding:0 8px;white-space:nowrap;height:34px;border-radius:9px;background:var(--fill);font-size:14px;font-weight:600;color:var(--label)}
   .seg-pick button.on{background:var(--tint);color:#fff}
   .zc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:4px;margin-top:4px}
   .zc-grid i{font-style:normal;min-height:30px;border-radius:7px;background:var(--fill);padding:3px 5px;display:flex;flex-direction:column;justify-content:center;gap:1px;min-width:0}
   .zc-grid i b{font-size:10.5px;font-weight:600;line-height:1.15;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:var(--label)}
   .zc-grid i span{font-size:10px;color:var(--label2)}
-  .car-stage{position:relative;height:min(96%,860px);aspect-ratio:360/760;width:auto;max-width:100%}
-  .car-svg{width:100%;height:100%;display:block;filter:drop-shadow(0 18px 30px rgba(0,0,0,.28))}
-  .car-stage.editing{outline:2px dashed var(--orange);outline-offset:8px;border-radius:44px}
-  .zoom-ctl{position:absolute;top:10px;inset-inline-start:10px;z-index:8;display:flex;flex-direction:row;
-    background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
-    border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
-  .zoom-ctl button{width:38px;height:38px;display:grid;place-items:center;color:var(--label)}
-  .zoom-ctl button + button{border-inline-start:.5px solid var(--sep)}
-  .zoom-ctl button:active{background:var(--fill)}
-  .zoom-ctl svg.ic{width:18px;height:18px}
   .edit-hint{position:absolute;bottom:12px;inset-inline:16px;z-index:8;display:flex;align-items:center;gap:8px;
     background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
     border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--label2);box-shadow:var(--shadow)}
@@ -162,20 +156,6 @@
   .edit-hint > span{flex:1}
   .hint-x{flex:none;width:32px;height:32px;margin:-6px -6px -6px 0;border-radius:50%;display:grid;place-items:center;color:var(--label2)}
   .hint-x svg.ic{width:16px;height:16px}
-
-  .dot{position:absolute;width:44px;height:44px;padding:0;border:0;transform:translate(-50%,-50%) scale(var(--inv,1));transform-origin:center;z-index:5;touch-action:none}
-  .dot-icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:21px;
-    background:linear-gradient(180deg,color-mix(in srgb,var(--dot) 78%,white),var(--dot));
-    border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35);transition:transform .18s}
-  .dot:active .dot-icon{transform:scale(1.12)}
-  .dot.sel .dot-icon{box-shadow:0 0 0 4px color-mix(in srgb,var(--dot) 45%,transparent),0 3px 10px rgba(0,0,0,.35)}
-  .dot-badge{position:absolute;top:-5px;inset-inline-start:-5px;min-width:20px;height:20px;padding:0 5px;background:#fff;color:#000;
-    border-radius:99px;font-size:11.5px;font-weight:700;display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.3);z-index:6}
-  .dot-label{position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);font-size:11px;font-weight:600;
-    background:color-mix(in srgb,var(--card) 92%,transparent);color:var(--label);padding:2px 8px;border-radius:7px;white-space:nowrap;
-    max-width:128px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 5px rgba(0,0,0,.2)}
-  .dot-edit{position:absolute;top:-6px;inset-inline-end:-6px;background:var(--orange);color:#fff;width:22px;height:22px;
-    border-radius:50%;font-size:12px;display:grid;place-items:center;border:2px solid #fff;z-index:7}
 
   /* ===== Grouped lists (iOS "inset grouped") ===== */
   .sec-head{display:flex;align-items:center;gap:8px;margin:22px 4px 7px;min-height:22px}
@@ -206,15 +186,6 @@
   .badge.hi{background:color-mix(in srgb,var(--tint) 14%,transparent);color:var(--tint)}
   .badge.mid{background:var(--fill);color:var(--label2)}
 
-  /* list tab: category sections */
-  .cat-head{display:flex;align-items:center;gap:4px;margin:20px 0 7px}
-  .cat-head:first-child{margin-top:6px}
-  .cat-label{flex:1;display:flex;align-items:center;gap:6px;padding:2px 4px;text-align:start;font-size:13px;color:var(--label2);font-weight:500}
-  .cat-label .cat-chevron{display:inline-grid;transition:transform .18s}
-  .cat-label .cat-chevron svg.ic{width:14px;height:14px}
-  .cat-label.collapsed .cat-chevron{transform:rotate(90deg)}
-  .cat-label .cat-count{margin-inline-start:4px;color:var(--label3)}
-  .cat-edit{font-size:15px;color:var(--tint);padding:2px 6px}
   .tree{background:var(--card);border-radius:12px;overflow:hidden}
   .tree-row{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:9px 16px;text-align:start;position:relative;font-size:16px;color:var(--label)}
   .tree-row + .tree-row::before{content:"";position:absolute;top:0;inset-inline-start:58px;inset-inline-end:0;border-top:.5px solid var(--sep)}
@@ -231,7 +202,7 @@
   .search-box svg.ic{width:18px;height:18px}
   .search-box input{flex:1;border:0;background:none;font-size:17px;outline:none;height:100%;min-width:0}
   .search-box input::placeholder{color:var(--label2)}
-  .result mark{background:color-mix(in srgb,var(--orange) 30%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+  #sres mark{background:color-mix(in srgb,var(--orange) 30%,transparent);color:inherit;border-radius:3px;padding:0 1px}
 
   /* ===== Sheets ===== */
   .modal-backdrop{position:fixed;top:0;left:0;right:0;height:var(--app-h,100%);background:rgba(0,0,0,.4);z-index:100;display:flex;align-items:flex-end;justify-content:center;animation:fade .22s ease}
@@ -371,8 +342,6 @@
   .field input,.field select{flex:1;min-width:0;border:0;background:none;font-size:16px;outline:none;height:46px;text-align:start;color:var(--label2)}
   .field input:focus{color:var(--label)}
   .field select{appearance:none;-webkit-appearance:none;color:var(--tint)}
-  #lm-cat-new{color:var(--label)}
-  .cat-new-field:has(#lm-cat-new[hidden]){display:none}
   .field input[type=color]{flex:none;width:34px;min-width:34px;height:34px;padding:0;border-radius:50%;overflow:hidden;margin-inline-start:auto}
   .field input[type=color]::-webkit-color-swatch-wrapper{padding:0}
   .field input[type=color]::-webkit-color-swatch{border:none;border-radius:50%}
@@ -414,12 +383,6 @@
 
   #test-results{padding:20px;font-family:monospace;font-size:14px;background:#fff;color:#000;position:relative;z-index:200}
 
-  @media(max-width:519px){
-    .dot-label{display:none}
-    #car-map.show-labels .dot-label{display:block;max-width:96px}
-    .dot-icon{width:36px;height:36px;font-size:17px;border-width:2px}
-    .dot-badge{min-width:18px;height:18px;font-size:10.5px;top:-4px;inset-inline-start:-4px}
-  }
   @media(min-width:720px){
     .modal-backdrop:not(.as-bd):not(.confirm-bd){align-items:center;padding:24px}
     .modal{border-radius:16px;max-height:86vh}
@@ -465,43 +428,6 @@ function moveItem(locations, itemId, fromLocId, toLocId){
 }
 function addLocation(parentArray, {name, category='', x=0.5, y=0.5, icon='', color=''}){
   const loc={id:uid('loc'), name, category, x, y, icon, color, children:[], items:[]}; parentArray.push(loc); return loc;
-}
-// Rename a category across all top-level locations. `from` is matched against
-// the display group ((l.category||'כללי')), so the default group renames too.
-// Returns the number of locations updated.
-function renameCategory(locations, from, to){
-  let n=0; locations.forEach(l=>{ if((l.category||'כללי')===from){ l.category=to; n++; } }); return n;
-}
-// Distinct categories currently in use (top-level locations), in first-seen order.
-function categoryList(){
-  const seen=new Set(), out=[];
-  Store.state.locations.forEach(l=>{ const c=l.category||'כללי'; if(!seen.has(c)){ seen.add(c); out.push(c); } });
-  if(!out.length) out.push('כללי');
-  return out;
-}
-// Category picker: a dropdown of existing categories + a "new category" escape hatch.
-// Read the chosen value with readCategory(root); wire it with wireCategoryField(root).
-function categoryFieldHtml(current){
-  const cur=current||'כללי';
-  const cats=categoryList();
-  if(!cats.includes(cur)) cats.unshift(cur);
-  const opts=cats.map(c=>`<option value="${esc(c)}"${c===cur?' selected':''}>${esc(c)}</option>`).join('');
-  return `<label class="field"><span>קטגוריה</span>`+
-    `<select id="lm-cat-sel">${opts}<option value="__new__">＋ קטגוריה חדשה…</option></select></label>`+
-    `<label class="field cat-new-field"><span>חדשה</span><input id="lm-cat-new" placeholder="שם הקטגוריה" hidden></label>`;
-}
-function wireCategoryField(root){
-  const sel=root.querySelector('#lm-cat-sel'), nw=root.querySelector('#lm-cat-new');
-  if(!sel) return;
-  sel.addEventListener('change', ()=>{
-    const isNew=sel.value==='__new__';
-    nw.hidden=!isNew;
-    if(isNew){ nw.value=''; nw.focus(); }
-  });
-}
-function readCategory(root){
-  const sel=root.querySelector('#lm-cat-sel'); if(!sel) return '';
-  return sel.value==='__new__' ? root.querySelector('#lm-cat-new').value.trim() : sel.value;
 }
 function removeLocation(locations, id){
   const arr=findParentArray(locations,id); if(!arr) return false;
@@ -844,11 +770,9 @@ const App = { editMode:false, tab:'map' };
 // Device-only UI preferences (never exported with the inventory).
 const UI_KEY = 'car-inventory-ui';
 const UiPref = {
-  get(){ try{ return Object.assign({view:'zones'}, JSON.parse(localStorage.getItem(UI_KEY))||{}); }catch(e){ return {view:'zones'}; } },
+  get(){ try{ return JSON.parse(localStorage.getItem(UI_KEY))||{}; }catch(e){ return {}; } },
   set(patch){ try{ localStorage.setItem(UI_KEY, JSON.stringify(Object.assign(this.get(), patch))); }catch(e){} }
 };
-function mapView(){ return UiPref.get().view==='drawing' ? 'drawing' : 'zones'; }
-let mapZoom = 1, mapTx = 0, mapTy = 0;   // car-map zoom & pan
 let viewLoc = null;       // currently open location sheet <div class="modal">, or null
 let viewCurrentId = null; // location id shown inside the open sheet
 let viewAnimatedFor = null;
@@ -856,9 +780,8 @@ let viewSelected = new Set();  // transient item ids selected for bulk actions (
 let viewArranging = false, viewArrPick = null;   // "arrange sub-locations" mode in the location sheet
 let viewSelecting = false;     // multi-select mode in the location sheet
 let viewOpenItem = null;       // item expanded for inline editing
-let listModal = null;     // element the location list renders into (the list tab), or null
-const listCollapsed = new Set();   // category names collapsed in the list view
 let searchQuery = '';
+let searchOpen = false;   // the car screen is showing search results instead of the map
 
 /* ---------- Icons (inline SVG, stroke = currentColor) ---------- */
 const ICONS = {
@@ -885,8 +808,6 @@ function ic(name, cls){ return `<svg class="ic${cls?' '+cls:''}" viewBox="0 0 24
 
 const TABS = [
   {id:'map',    label:'רכב',     icon:'car',    title:'Loadout'},
-  {id:'list',   label:'מיקומים', icon:'list',   title:'מיקומים'},
-  {id:'search', label:'חיפוש',   icon:'search', title:'חיפוש'},
   {id:'more',   label:'עוד',     icon:'more',   title:'עוד'}
 ];
 
@@ -896,9 +817,6 @@ function renderApp(){
   let actions='';
   if(App.tab==='map'){
     actions=(App.editMode?`<button class="nav-btn round" id="btn-add-loc" aria-label="מיקום חדש">${ic('plus')}</button>`:'')+
-      `<button class="nav-btn ${App.editMode?'on':''}" id="btn-edit">${App.editMode?'סיום':'עריכה'}</button>`;
-  } else if(App.tab==='list'){
-    actions=`<button class="nav-btn round" id="btn-add-loc" aria-label="מיקום חדש">${ic('plus')}</button>`+
       `<button class="nav-btn ${App.editMode?'on':''}" id="btn-edit">${App.editMode?'סיום':'עריכה'}</button>`;
   }
   app.innerHTML = `
@@ -912,42 +830,36 @@ function renderApp(){
     <main class="content">${panelHtml()}</main>
     <nav class="tabbar">${TABS.map(t=>`<button class="tab ${t.id===App.tab?'on':''}" data-tab="${t.id}">${ic(t.icon)}<span>${t.label}</span></button>`).join('')}</nav>
     <input id="file-import" type="file" accept="application/json,.json" hidden>`;
-  listModal = App.tab==='list' ? document.getElementById('list-panel') : null;
   wireToolbar();
-  if(App.tab==='map'){ renderCarMap(); wireMap(); }
-  else if(App.tab==='list') renderListBody();
-  else if(App.tab==='search') renderSearch();
+  if(App.tab==='map'){ renderZonesMap(); wireCarSearch(); }
   renderStats();   // also renders the "more" panel when it is showing
 }
 
 function panelHtml(){
   if(App.tab==='map'){
-    const zones=mapView()==='zones';
-    const hint = zones ? '＋ ליד שם השורה להוספת מיקום, ✎ לעריכה, לחיצה על שם השורה לניהול השורות' : 'גררו נקודה כדי למקם אותה, ✎ לעריכת המיקום';
-    const hintKey = zones ? 'hintZonesOff' : 'hintDrawingOff';   // once dismissed, the hint stays away
-    return `<section class="panel map-panel${zones?' zones-mode':''}${zones&&App.editMode?' editing-zones':''}">
-      ${App.editMode&&!UiPref.get()[hintKey]?`<div class="edit-hint" data-hint-key="${hintKey}">✋ <span><b>מצב עריכה</b> · ${hint}</span><button class="hint-x" data-hint-x aria-label="הסתרת ההסבר">${ic('x')}</button></div>`:''}
-      <div class="view-seg" id="view-seg" role="tablist">
-        <button data-view="drawing" class="${zones?'':'on'}">ציור</button><button data-view="zones" class="${zones?'on':''}">אזורים</button>
-      </div>
-      ${zones ? `<div class="zones-scroll" id="zones-map"></div>` : `<div class="map-viewport" id="viewport"><div id="car-map"></div></div>
-      <div class="zoom-ctl">
-        <button id="z-in" aria-label="הגדל">${ic('plus')}</button>
-        <button id="z-out" aria-label="הקטן">${ic('minus')}</button>
-        <button id="z-reset" aria-label="חזרה לתצוגת הפתיחה">${ic('reset')}</button>
-      </div>`}
+    const hint='גררו מיקום על מיקום אחר כדי להחליף ביניהם, ＋ ליד שם השורה להוספה, ✎ לעריכה, שם השורה לניהול השורות';
+    if(App.editMode) return `<section class="panel map-panel editing-zones">
+      ${!UiPref.get().hintZonesOff?`<div class="edit-hint" data-hint-key="hintZonesOff">✋ <span><b>מצב עריכה</b> · ${hint}</span><button class="hint-x" data-hint-x aria-label="הסתרת ההסבר">${ic('x')}</button></div>`:''}
+      <div class="zones-scroll" id="zones-map"></div>
+    </section>`;
+    // Search sits on the car screen. Both the map and the results stay in the DOM and a class flips between them,
+    // so focusing the field never re-renders it (iOS would drop the keyboard).
+    return `<section class="panel map-panel has-search${searchOpen?' searching':''}">
+      <div class="car-search"><label class="search-box">${ic('search')}
+        <input id="sq" type="search" placeholder="איפה ה...? פריט או מיקום" autocomplete="off" enterkeyhint="search" value="${esc(searchQuery)}"></label>
+        <button type="button" class="sq-cancel" id="sq-cancel">ביטול</button></div>
+      <div class="zones-scroll" id="zones-map"></div>
+      <div class="search-scroll" id="sres"></div>
     </section>`;
   }
-  if(App.tab==='list')   return `<section class="panel scroll" id="list-panel"></section>`;
-  if(App.tab==='search') return `<section class="panel scroll" id="search-panel"></section>`;
   return `<section class="panel scroll" id="more-panel"></section>`;
 }
 
 function switchTab(id){
-  if(id===App.tab){ if(id==='search') document.getElementById('sq')?.focus(); return; }
+  if(id===App.tab) return;
   App.tab=id; App.editMode=false;   // edit mode belongs to the tab it was turned on in
+  searchOpen=false; searchQuery='';
   renderApp();
-  if(id==='search') document.getElementById('sq')?.focus();   // still inside the tap → iOS shows the keyboard
 }
 
 function plural(n, one, many){ return n===1 ? `${one} אחד` : `${n} ${many}`; }
@@ -961,8 +873,6 @@ function renderStats(){
   const el=document.getElementById('stats');
   if(el){
     el.textContent = App.tab==='map'    ? `${plural(items,'פריט','פריטים')} · ${plural(locs,'מיקום','מיקומים')}`
-                   : App.tab==='list'   ? `${Store.state.locations.length} מיקומים ראשיים · ${items} פריטים`
-                   : App.tab==='search' ? `בכל ${items} הפריטים ברכב`
                    : `גיבוי, פערים ותזכורות`;
   }
   const moreTab=document.querySelector('[data-tab="more"]');
@@ -984,28 +894,7 @@ function backupChip(){
   return `<button type="button" id="backup-chip" class="banner">${ic('cloud')}<span><b>כדאי לגבות</b><br>${why}</span><span class="cta">גבה</span></button>`;
 }
 
-function renderCarMap(){
-  if(App.tab==='map' && mapView()==='zones'){ renderZonesMap(); return; }
-  const box=document.getElementById('car-map'); if(!box) return;
-  const selTop = viewLoc && viewCurrentId ? getPath(Store.state.locations,viewCurrentId)[0]?.id : null;
-  const dots=Store.state.locations.map(l=>{
-    const n=countItems(l);
-    const cls=['dot', l.id===selTop?'sel':''].join(' ').trim();
-    return `<button class="${cls}" data-id="${l.id}" style="left:${l.x*100}%;top:${l.y*100}%;${l.color?`--dot:${l.color}`:''}" aria-label="${esc(l.name)}">
-      <span class="dot-icon">${l.icon||'📍'}</span><span class="dot-badge">${n}</span><span class="dot-label">${esc(l.name)}</span>
-    </button>`;
-  }).join('');
-  box.innerHTML=`<div class="car-stage ${App.editMode?'editing':''}">${carSvg()}${dots}</div>`;
-  applyTransform();
-  box.querySelectorAll('.dot').forEach(d=>{
-    d.addEventListener('click', ()=>{ if(d._dragged){ d._dragged=false; return; } if(Date.now()<mapGesture.blockClickUntil) return; openLocationView(d.dataset.id); });
-    if(App.editMode){
-      d.addEventListener('pointerdown', startDrag);
-      d.insertAdjacentHTML('beforeend','<span class="dot-edit">✎</span>');
-      d.querySelector('.dot-edit').addEventListener('click', e=>{ e.stopPropagation(); openEditDialog(d.dataset.id); });
-    }
-  });
-}
+function renderCarMap(){ if(App.tab==='map') renderZonesMap(); }
 
 const ZONE_SIZE_WEIGHT = {s:1, m:1.6, l:2.4};
 const LONG_PRESS_MS = 500;
@@ -1021,7 +910,7 @@ function zoneCellHtml(l, selTop){
       ${App.editMode?'<span class="zc-edit" role="button" aria-label="עריכת מיקום">✎</span>':''}
     </button>`;
 }
-// Schematic "rows × sides" map of the cabin and cargo area (no engine bay). Driver is on the left.
+// The car map: schematic "rows × sides" of the cabin and cargo area (no engine bay). Driver is on the left.
 function renderZonesMap(){
   const box=document.getElementById('zones-map'); if(!box) return;
   if(ensureZones(Store.state)) Store.save();
@@ -1046,12 +935,86 @@ function renderZonesMap(){
   }).join('');
   box.innerHTML=`<div class="zones-car"><div class="zwind"></div>${rowsHtml}</div>`;
   box.querySelectorAll('.zcell').forEach(c=>c.addEventListener('click', e=>{
+    if(Date.now()<zoneNoClickUntil) return;              // the click that ends a drag (the cell may be re-rendered by then)
     if(e.target.closest('.zc-edit')){ e.stopPropagation(); openEditDialog(c.dataset.id); return; }
     const sub=e.target.closest('[data-sub]');
     openLocationView(sub ? sub.dataset.sub : c.dataset.id);   // a compartment tile opens that sub-location
   }));
   box.querySelectorAll('.zrow-name').forEach(b=>b.addEventListener('click', ()=>openZoneRowMenu(b.dataset.rowname)));
   box.querySelectorAll('.zplus').forEach(b=>b.addEventListener('click', ()=>openZonePlusMenu(b.dataset.row)));
+  if(App.editMode){
+    box.querySelectorAll('.zcell').forEach(c=>c.addEventListener('pointerdown', e=>startZoneDrag(e, c, box)));
+    // once a cell is lifted the finger drags it, not the page (must be a non-passive listener to stop iOS scrolling)
+    if(!box._dragGuard){ box._dragGuard=true; box.addEventListener('touchmove', e=>{ if(zoneDragLifted) e.preventDefault(); }, {passive:false}); }
+  }
+}
+
+// Two top-level locations trade places in the zones view: row and side, and their order (so two cells stacked on one side swap too).
+// Size (and the legacy x/y) stay with each location.
+function swapZonePlaces(aId, bId){
+  Store.mutate(st=>{
+    const L=st.locations, i=L.findIndex(l=>l.id===aId), j=L.findIndex(l=>l.id===bId);
+    if(i<0 || j<0 || i===j) return;
+    const a=L[i], b=L[j], za=a.zone, zb=b.zone;
+    a.zone={...za, row:zb.row, side:zb.side};   // fresh objects: never leave two locations sharing one zone
+    b.zone={...zb, row:za.row, side:za.side};
+    [L[i], L[j]]=[b, a];
+  });
+}
+// Edit mode: drag a zone cell onto another to swap them. Mouse lifts after a small move;
+// touch lifts after a short hold (a quick swipe still scrolls the page).
+const ZONE_LIFT_MS = 280;
+let zoneDragLifted = false, zoneNoClickUntil = 0;
+function startZoneDrag(e, cell, box){
+  if(e.button>0 || e.target.closest('.zc-edit')) return;
+  const touch=e.pointerType!=='mouse', pid=e.pointerId, x0=e.clientX, y0=e.clientY;
+  const sc=box, sc0=sc.scrollTop;
+  let lifted=false, target=null, timer=0, raf=0, lastX=x0, lastY=y0;
+  const place=()=>{
+    const dx=lastX-x0, dy=lastY-y0+(sc.scrollTop-sc0);
+    cell.style.transform=`translate(${dx}px,${dy}px) scale(1.04)`;
+    const under=document.elementFromPoint(lastX, lastY)?.closest('.zcell');   // the lifted cell has pointer-events:none
+    const t = under && under!==cell && box.contains(under) ? under : null;
+    if(t!==target){ target?.classList.remove('zdrop'); target=t; target?.classList.add('zdrop'); }
+  };
+  const edge=()=>{   // scroll while the finger rests near the top/bottom edge
+    const r=sc.getBoundingClientRect(), d=lastY<r.top+60?-8:lastY>r.bottom-60?8:0;
+    if(d && lifted){ sc.scrollTop+=d; place(); raf=requestAnimationFrame(edge); } else raf=0;
+  };
+  const lift=()=>{
+    lifted=zoneDragLifted=true; timer=0;
+    cell.classList.add('zdragging'); box.classList.add('zone-dragging');
+    cell.style.transform='scale(1.04)';
+    if(touch) try{ navigator.vibrate && navigator.vibrate(10); }catch(_){}
+  };
+  const cleanup=()=>{
+    clearTimeout(timer); if(raf) cancelAnimationFrame(raf);
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+    zoneDragLifted=false;
+    cell.classList.remove('zdragging'); box.classList.remove('zone-dragging'); cell.style.transform='';
+    target?.classList.remove('zdrop');
+  };
+  const move=ev=>{
+    if(ev.pointerId!==pid) return;
+    lastX=ev.clientX; lastY=ev.clientY;
+    const far=Math.hypot(lastX-x0, lastY-y0);
+    if(!lifted){
+      if(touch){ if(far>8) cleanup(); return; }   // moved before the hold → it's a scroll
+      if(far<4) return;
+      lift();
+    }
+    place(); if(!raf) raf=requestAnimationFrame(edge);
+  };
+  const end=ev=>{
+    if(ev.pointerId!==pid) return;
+    const was=lifted, t=target, drop=ev.type==='pointerup';
+    cleanup();
+    if(!was) return;
+    zoneNoClickUntil=Date.now()+400;
+    if(drop && t) swapZonePlaces(cell.dataset.id, t.dataset.id);
+  };
+  if(touch) timer=setTimeout(lift, ZONE_LIFT_MS);
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
 }
 
 // Add / edit / delete a known gap (gear still missing).
@@ -1158,147 +1121,6 @@ function openZoneRowMenu(rowId){
   ]);
 }
 
-function carSvg(){
-  // Subaru Forester SK (2019+), top-down "X-ray" view, front at the top.
-  // To scale: body 272×708 viewBox units ≈ 1.815 m × 4.625 m (0.153 units/mm).
-  // Zones (normalized y, used by CAR_LAYOUT): dashboard ≈.39, front seats ≈.45–.56,
-  // rear bench ≈.62–.75, cargo floor ≈.76–.90, tailgate ≈.91–.97.
-  return `<svg viewBox="0 0 360 760" class="car-svg" preserveAspectRatio="xMidYMid meet" aria-label="מבט על של הרכב – סובארו פורסטר SK">
-    <defs>
-      <linearGradient id="sk-paint" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stop-color="#3c4b5b"/><stop offset=".18" stop-color="#5d7186"/><stop offset=".5" stop-color="#6b8097"/>
-        <stop offset=".82" stop-color="#5d7186"/><stop offset="1" stop-color="#3c4b5b"/>
-      </linearGradient>
-      <linearGradient id="sk-hood" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#ffffff" stop-opacity=".16"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-      </linearGradient>
-      <linearGradient id="sk-glass" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#a9c9e2"/><stop offset="1" stop-color="#55779a"/>
-      </linearGradient>
-      <linearGradient id="sk-seat" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#4a525c"/><stop offset="1" stop-color="#363d46"/>
-      </linearGradient>
-      <linearGradient id="sk-floor" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#232930"/><stop offset="1" stop-color="#1b2026"/>
-      </linearGradient>
-      <filter id="sk-soft" x="-30%" y="-20%" width="160%" height="140%"><feGaussianBlur stdDeviation="10"/></filter>
-      <pattern id="sk-net" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <path d="M0 0H14M0 0V14" stroke="#cfe3ff" stroke-width="1.1" opacity=".55"/>
-      </pattern>
-    </defs>
-
-    <!-- ground shadow -->
-    <rect x="46" y="40" width="268" height="700" rx="70" fill="#000" opacity=".32" filter="url(#sk-soft)"/>
-
-    <!-- tyres peeking out + black wheel-arch cladding (front axle y≈174, rear y≈580) -->
-    <g fill="#14191e">
-      <rect x="34" y="140" width="16" height="70" rx="6"/><rect x="310" y="140" width="16" height="70" rx="6"/>
-      <rect x="34" y="546" width="16" height="70" rx="6"/><rect x="310" y="546" width="16" height="70" rx="6"/>
-    </g>
-    <g fill="#262d34" stroke="#3a444e" stroke-width="1">
-      <path d="M50 122 Q38 128 38 150 L38 202 Q38 226 50 230 Z"/><path d="M310 122 Q322 128 322 150 L322 202 Q322 226 310 230 Z"/>
-      <path d="M48 528 Q36 534 36 556 L36 608 Q36 632 48 636 Z"/><path d="M312 528 Q324 534 324 556 L324 608 Q324 632 312 636 Z"/>
-    </g>
-
-    <!-- side mirrors at the A-pillar -->
-    <path d="M50 282 L24 290 Q18 293 20 300 L23 312 Q25 317 32 315 L50 308 Z" fill="#2a323a" stroke="#8ea4b8" stroke-width="1.2"/>
-    <path d="M310 282 L336 290 Q342 293 340 300 L337 312 Q335 317 328 315 L310 308 Z" fill="#2a323a" stroke="#8ea4b8" stroke-width="1.2"/>
-
-    <!-- body shell -->
-    <path d="M180 26 C250 26 300 33 308 68 L314 150 L316 600 L314 702 C312 727 292 734 252 734 L108 734 C68 734 48 727 46 702 L44 600 L46 150 L52 68 C60 33 110 26 180 26 Z"
-          fill="url(#sk-paint)" stroke="#a3b6c8" stroke-width="1.6"/>
-
-    <!-- front: bumper, grille, headlights, hood -->
-    <path d="M112 30 Q180 22 248 30 L242 44 Q180 38 118 44 Z" fill="#1b2127"/>
-    <path d="M140 36 Q180 32 220 36 L216 46 Q180 43 144 46 Z" fill="#0f1317" stroke="#55626f" stroke-width=".8"/>
-    <ellipse cx="180" cy="52" rx="10" ry="5.5" fill="#1b2127" stroke="#b9c6d2" stroke-width="1.1"/>
-    <path d="M60 74 Q66 46 112 40 L116 50 Q82 56 72 80 Z" fill="#e8f1f8" stroke="#8fa3b5" stroke-width=".8"/>
-    <path d="M300 74 Q294 46 248 40 L244 50 Q278 56 288 80 Z" fill="#e8f1f8" stroke="#8fa3b5" stroke-width=".8"/>
-    <path d="M66 70 Q74 52 104 46" fill="none" stroke="#ffb547" stroke-width="2" stroke-linecap="round" opacity=".85"/>
-    <path d="M294 70 Q286 52 256 46" fill="none" stroke="#ffb547" stroke-width="2" stroke-linecap="round" opacity=".85"/>
-    <path d="M62 60 L298 60 L300 206 L60 206 Z" fill="url(#sk-hood)" opacity=".9"/>
-    <path d="M122 64 Q128 130 126 200" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="1.6"/>
-    <path d="M238 64 Q232 130 234 200" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="1.6"/>
-    <rect x="160" y="150" width="40" height="7" rx="3.5" fill="#1b2127" opacity=".75"/>
-
-    <!-- windshield -->
-    <path d="M70 212 Q180 196 290 212 L280 290 Q180 280 80 290 Z" fill="url(#sk-glass)" stroke="#b7d2e8" stroke-width="1.3" opacity=".85"/>
-
-    <!-- cabin floor seen through the (removed) roof -->
-    <rect x="62" y="288" width="236" height="402" rx="22" fill="url(#sk-floor)"/>
-
-    <!-- side windows: front door / rear door / cargo quarter -->
-    <g fill="url(#sk-glass)" opacity=".7">
-      <rect x="50" y="300" width="10" height="118" rx="5"/><rect x="50" y="426" width="10" height="122" rx="5"/><rect x="50" y="562" width="10" height="100" rx="5"/>
-      <rect x="300" y="300" width="10" height="118" rx="5"/><rect x="300" y="426" width="10" height="122" rx="5"/><rect x="300" y="562" width="10" height="100" rx="5"/>
-    </g>
-
-    <!-- dashboard, steering wheel, centre screen -->
-    <path d="M66 292 Q180 278 294 292 L294 314 Q180 304 66 314 Z" fill="#14181d" stroke="#3b4550" stroke-width="1"/>
-    <rect x="166" y="290" width="28" height="16" rx="3" fill="#0b0e11" stroke="#4f8fd6" stroke-width="1"/>
-    <circle cx="120" cy="326" r="19" fill="none" stroke="#0c0f12" stroke-width="6"/>
-    <path d="M101 330 L139 330 M120 330 L120 345" stroke="#0c0f12" stroke-width="5" stroke-linecap="round"/>
-    <circle cx="120" cy="330" r="6" fill="#20262d"/>
-
-    <!-- front seats (cushion → backrest → headrest, occupants face up) -->
-    <g stroke="#262c33" stroke-width="1.2">
-      <rect x="86"  y="346" width="70" height="54" rx="14" fill="url(#sk-seat)"/>
-      <rect x="82"  y="398" width="78" height="30" rx="12" fill="#3f4750"/>
-      <rect x="104" y="426" width="34" height="11" rx="5.5" fill="#4a525c"/>
-      <rect x="204" y="346" width="70" height="54" rx="14" fill="url(#sk-seat)"/>
-      <rect x="200" y="398" width="78" height="30" rx="12" fill="#3f4750"/>
-      <rect x="222" y="426" width="34" height="11" rx="5.5" fill="#4a525c"/>
-    </g>
-    <g stroke="#5a636e" stroke-width="1" opacity=".6">
-      <path d="M100 362H142M100 378H142M218 362H260M218 378H260"/>
-    </g>
-
-    <!-- centre console: shifter + armrest -->
-    <rect x="164" y="314" width="32" height="112" rx="10" fill="#1d2227" stroke="#353e48" stroke-width="1"/>
-    <circle cx="180" cy="338" r="6" fill="#0d1013" stroke="#4a545e" stroke-width="1"/>
-    <rect x="168" y="372" width="24" height="50" rx="9" fill="#2b3239"/>
-
-    <!-- rear bench 60/40 with three headrests -->
-    <g stroke="#262c33" stroke-width="1.2">
-      <rect x="80"  y="472" width="200" height="56" rx="14" fill="url(#sk-seat)"/>
-      <rect x="76"  y="526" width="208" height="34" rx="12" fill="#3f4750"/>
-      <rect x="98"  y="558" width="34" height="11" rx="5.5" fill="#4a525c"/>
-      <rect x="163" y="558" width="34" height="11" rx="5.5" fill="#4a525c"/>
-      <rect x="228" y="558" width="34" height="11" rx="5.5" fill="#4a525c"/>
-    </g>
-    <path d="M198 474 V558" stroke="#262c33" stroke-width="1.6"/>
-    <g stroke="#5a636e" stroke-width="1" opacity=".6"><path d="M94 490H186M94 508H186M212 490H266M212 508H266"/></g>
-
-    <!-- ceiling cargo net (on the headliner, between the seat rows) -->
-    <rect x="98" y="398" width="164" height="112" rx="12" fill="url(#sk-net)" stroke="#cfe3ff" stroke-opacity=".7" stroke-width="1.4" stroke-dasharray="5 4"/>
-
-    <!-- cargo area: mat, side pockets, drawer platform, spare-wheel well below -->
-    <rect x="72" y="576" width="216" height="110" rx="10" fill="#15191d" stroke="#323b44" stroke-width="1"/>
-    <rect x="66" y="590" width="20" height="46" rx="6" fill="#2a3138" stroke="#46515c" stroke-width="1"/>
-    <rect x="274" y="590" width="20" height="46" rx="6" fill="#2a3138" stroke="#46515c" stroke-width="1"/>
-    <rect x="92" y="630" width="176" height="54" rx="7" fill="#3b2f25" stroke="#6b5642" stroke-width="1.2"/>
-    <path d="M150.7 632 V682 M209.3 632 V682 M94 648 H266 M94 666 H266" stroke="#6b5642" stroke-width="1"/>
-    <circle cx="222" cy="657" r="24" fill="none" stroke="#9fb1c2" stroke-width="1.3" stroke-dasharray="4 4" opacity=".7"/>
-    <circle cx="222" cy="657" r="10" fill="none" stroke="#9fb1c2" stroke-width="1.1" stroke-dasharray="3 3" opacity=".6"/>
-
-    <!-- roof rails (SK signature) -->
-    <g fill="#1a1f24" stroke="#5c6b79" stroke-width="1">
-      <rect x="58" y="304" width="7" height="356" rx="3.5"/><rect x="295" y="304" width="7" height="356" rx="3.5"/>
-    </g>
-    <g fill="#5c6b79"><rect x="57" y="300" width="9" height="10" rx="3"/><rect x="57" y="652" width="9" height="12" rx="3"/>
-      <rect x="294" y="300" width="9" height="10" rx="3"/><rect x="294" y="652" width="9" height="12" rx="3"/></g>
-
-    <!-- roof spoiler, rear glass, tailgate, C-shaped tail lights -->
-    <path d="M84 686 Q180 680 276 686 L274 694 Q180 689 86 694 Z" fill="#1a1f24"/>
-    <path d="M90 696 Q180 690 270 696 L262 716 Q180 711 98 716 Z" fill="url(#sk-glass)" stroke="#b7d2e8" stroke-width="1.1" opacity=".85"/>
-    <path d="M52 690 Q54 724 92 728 L96 720 Q64 716 62 690 Z" fill="#d7263d" stroke="#ff8a95" stroke-width=".8"/>
-    <path d="M308 690 Q306 724 268 728 L264 720 Q296 716 298 690 Z" fill="#d7263d" stroke="#ff8a95" stroke-width=".8"/>
-    <path d="M112 726 Q180 731 248 726" fill="none" stroke="#1a1f24" stroke-width="5" stroke-linecap="round"/>
-  </svg>`;
-}
-
-// Pin positions that match the drawing above, keyed by location name.
-// Applied once to existing data (see migrateCarLayout); dragging in edit mode still works.
 const CAR_LAYOUT_VERSION = 'forester-sk-2';
 const CAR_LAYOUT = {
   'פנים הרכב - תפזורת':      {x:.50, y:.395},
@@ -1420,182 +1242,60 @@ function deleteZoneRow(state, id){
 }
 
 
-function startDrag(e){
-  if(e.target.classList.contains('dot-edit')) return;
-  e.preventDefault();
-  const dot=e.currentTarget, id=dot.dataset.id;
-  const stage=document.querySelector('.car-stage'); const rect=stage.getBoundingClientRect();
-  let moved=false;
-  function move(ev){
-    if(mapGesture.pinching) return;
-    moved=true; dot._dragged=true;
-    const x=Math.min(1,Math.max(0,(ev.clientX-rect.left)/rect.width));
-    const y=Math.min(1,Math.max(0,(ev.clientY-rect.top)/rect.height));
-    dot.style.left=x*100+'%'; dot.style.top=y*100+'%'; dot._pos={x,y};
-  }
-  function up(){
-    document.removeEventListener('pointermove',move); document.removeEventListener('pointerup',up);
-    if(moved&&dot._pos) Store.mutate(()=>{ const l=findLocation(Store.state.locations,id); l.x=dot._pos.x; l.y=dot._pos.y; });
-  }
-  document.addEventListener('pointermove',move); document.addEventListener('pointerup',up);
-}
-
-/* ---------- Zoom & pan ---------- */
-const MIN_ZOOM=1, MAX_ZOOM=5;
-const HOME_ZOOM=1.35;     // opening view: cabin + cargo fill the screen; the empty hood is mostly above it
-const LABEL_ZOOM=1.8;     // pin names show from this zoom (on a phone they would collide at 1×)
-let mapHomed=false;
-function mapHomeView(){
-  const vp=document.getElementById('viewport'); if(!vp) return;
-  mapZoom=HOME_ZOOM; mapTx=vp.clientWidth*(1-HOME_ZOOM)/2; mapTy=vp.clientHeight*(1-HOME_ZOOM);   // centred, bottom-aligned
-}
-function applyTransform(){
-  const cm=document.getElementById('car-map'), vp=document.getElementById('viewport'); if(!cm||!vp) return;
-  const w=vp.clientWidth, h=vp.clientHeight;
-  mapZoom=Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,mapZoom));
-  mapTx=Math.min(0,Math.max(w*(1-mapZoom),mapTx));   // keep content covering viewport
-  mapTy=Math.min(0,Math.max(h*(1-mapZoom),mapTy));
-  cm.style.transform=`translate(${mapTx}px,${mapTy}px) scale(${mapZoom})`;
-  cm.style.setProperty('--inv', 1/mapZoom);   // counter-scale dots to constant on-screen size
-  cm.classList.toggle('show-labels', mapZoom>=LABEL_ZOOM);
-  const lvl=document.getElementById('z-level'); if(lvl) lvl.textContent=Math.round(mapZoom*100)+'%';
-}
-function zoomAt(newZoom, cx, cy){   // zoom keeping viewport-point (cx,cy) fixed
-  newZoom=Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,newZoom));
-  const factor=newZoom/mapZoom;
-  mapTx=cx-(cx-mapTx)*factor; mapTy=cy-(cy-mapTy)*factor; mapZoom=newZoom;
-  applyTransform();
-}
-let mapGesture={pinching:false, blockClickUntil:0, lastTap:0, lastX:0, lastY:0};
-function animateMapTo(z, cx, cy){
-  const cm=document.getElementById('car-map'); if(!cm) return;
-  cm.style.transition='transform .28s cubic-bezier(.2,.9,.25,1)';
-  if(z==='home'){ mapHomeView(); applyTransform(); }
-  else if(z<=MIN_ZOOM){ mapZoom=MIN_ZOOM; mapTx=0; mapTy=0; applyTransform(); } else zoomAt(z, cx, cy);
-  setTimeout(()=>{ cm.style.transition=''; }, 300);
-}
-function wireMap(){
-  document.querySelectorAll('#view-seg [data-view]').forEach(b=>b.addEventListener('click', ()=>{
-    if(mapView()===b.dataset.view) return;
-    UiPref.set({view:b.dataset.view}); renderApp();
-  }));
-  const vp=document.getElementById('viewport'); if(!vp) return;
-  const rect=()=>vp.getBoundingClientRect();
-  document.getElementById('z-in').onclick=()=>{ const r=rect(); animateMapTo(mapZoom*1.6, r.width/2, r.height/2); };
-  document.getElementById('z-out').onclick=()=>{ const r=rect(); animateMapTo(mapZoom/1.6, r.width/2, r.height/2); };
-  document.getElementById('z-reset').onclick=()=>animateMapTo('home');
-  if(!mapHomed){ mapHomed=true; mapHomeView(); applyTransform(); }
-  vp.addEventListener('wheel', e=>{ e.preventDefault(); const r=rect();
-    zoomAt(mapZoom*(e.deltaY<0?1.15:1/1.15), e.clientX-r.left, e.clientY-r.top); }, {passive:false});
-
-  // --- Touch (iPhone): two fingers pinch-zoom anywhere, even when they land on pins;
-  //     one finger pans (a tap on a pin still opens it); double-tap zooms in / back out.
-  let g=null;
-  const mid=(a,b,r)=>({x:(a.clientX+b.clientX)/2-r.left, y:(a.clientY+b.clientY)/2-r.top});
-  const dist=(a,b)=>Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY);
-  vp.addEventListener('touchstart', e=>{
-    const r=rect();
-    if(e.touches.length>=2){
-      const [a,b]=e.touches, m=mid(a,b,r);
-      g={mode:'pinch', d:dist(a,b)||1, zoom:mapZoom, tx:mapTx, ty:mapTy, mx:m.x, my:m.y};
-      mapGesture.pinching=true; e.preventDefault();
-    } else if(e.touches.length===1){
-      mapGesture.pinching=false;   // a fresh one-finger touch is never part of a pinch
-      const t=e.touches[0], onDot=!!e.target.closest('.dot');
-      g = (App.editMode && onDot) ? null      // edit mode: one finger on a pin drags the pin
-        : {mode:'pan', x:t.clientX, y:t.clientY, tx:mapTx, ty:mapTy, moved:false, onDot};
-    }
-  }, {passive:false});
-  vp.addEventListener('touchmove', e=>{
-    if(!g) return;
-    const r=rect();
-    if(g.mode==='pinch' && e.touches.length>=2){
-      e.preventDefault();
-      const [a,b]=e.touches, m=mid(a,b,r);
-      const z=Math.min(MAX_ZOOM, Math.max(MIN_ZOOM*0.85, g.zoom*dist(a,b)/g.d));   // slight rubber-band below 100%
-      const f=z/g.zoom;
-      mapZoom=z; mapTx=m.x-(g.mx-g.tx)*f; mapTy=m.y-(g.my-g.ty)*f;   // zoom around the fingers and follow them
-      const cm=document.getElementById('car-map');
-      if(z<MIN_ZOOM){ cm.style.transform=`translate(${(r.width*(1-z))/2}px,${(r.height*(1-z))/2}px) scale(${z})`; cm.style.setProperty('--inv',1/z); }
-      else applyTransform();
-    } else if(g.mode==='pan' && e.touches.length===1){
-      const t=e.touches[0], dx=t.clientX-g.x, dy=t.clientY-g.y;
-      if(!g.moved && Math.hypot(dx,dy)<8) return;    // small wobble = still a tap
-      g.moved=true; e.preventDefault();
-      mapTx=g.tx+dx; mapTy=g.ty+dy; applyTransform();
-    }
-  }, {passive:false});
-  const end=e=>{
-    if(!g) return;
-    if(g.mode==='pinch'){
-      if(e.touches.length===1){   // one finger lifted first: the pinch is over, keep panning with the other
-        const t=e.touches[0]; mapGesture.pinching=false; mapGesture.blockClickUntil=Date.now()+400;
-        g={mode:'pan', x:t.clientX, y:t.clientY, tx:mapTx, ty:mapTy, moved:true};
-        if(mapZoom<MIN_ZOOM) animateMapTo(MIN_ZOOM);
-        return;
-      }
-      if(e.touches.length===0){
-        mapGesture.pinching=false; mapGesture.blockClickUntil=Date.now()+400; g=null;
-        if(mapZoom<MIN_ZOOM) animateMapTo(MIN_ZOOM);    // snap back from the rubber-band
-      }
-      return;
-    }
-    if(g.moved){ mapGesture.blockClickUntil=Date.now()+400; g=null; return; }
-    // a tap: double-tap on the background zooms in there, or back out if already zoomed
-    if(!g.onDot && e.changedTouches.length){
-      const t=e.changedTouches[0], now=Date.now(), r=rect();
-      if(now-mapGesture.lastTap<320 && Math.hypot(t.clientX-mapGesture.lastX, t.clientY-mapGesture.lastY)<30){
-        e.preventDefault(); mapGesture.lastTap=0;
-        if(mapZoom>HOME_ZOOM+.1) animateMapTo('home'); else animateMapTo(2.5, t.clientX-r.left, t.clientY-r.top);
-      } else { mapGesture.lastTap=now; mapGesture.lastX=t.clientX; mapGesture.lastY=t.clientY; }
-    }
-    g=null;
-  };
-  vp.addEventListener('touchend', end); vp.addEventListener('touchcancel', end);
-
-  // --- Mouse / trackpad (desktop): drag to pan; touches are handled above.
-  let mouse=null;
-  vp.addEventListener('pointerdown', e=>{
-    if(e.pointerType==='touch' || e.target.closest('.dot')) return;
-    vp.setPointerCapture(e.pointerId); mouse={x:e.clientX, y:e.clientY, tx:mapTx, ty:mapTy};
+/* ---------- Search (on the car screen) ---------- */
+function wireCarSearch(){
+  const input=document.getElementById('sq'); if(!input) return;
+  const panel=input.closest('.map-panel');
+  const open=()=>{ if(searchOpen) return; searchOpen=true; panel.classList.add('searching'); renderSearchResults(); };
+  input.addEventListener('focus', open);
+  input.addEventListener('input', ()=>{ searchQuery=input.value; open(); renderSearchResults(); });
+  document.getElementById('sq-cancel').addEventListener('click', ()=>{
+    searchQuery=''; searchOpen=false; input.value=''; input.blur(); panel.classList.remove('searching');
   });
-  vp.addEventListener('pointermove', e=>{ if(!mouse) return; mapTx=mouse.tx+(e.clientX-mouse.x); mapTy=mouse.ty+(e.clientY-mouse.y); applyTransform(); });
-  const mEnd=()=>{ mouse=null; };
-  vp.addEventListener('pointerup', mEnd); vp.addEventListener('pointercancel', mEnd);
-}
-
-
-/* ---------- Search tab ---------- */
-function renderSearch(){
-  const p=document.getElementById('search-panel'); if(!p) return;
-  p.innerHTML=`<div class="search-wrap"><label class="search-box">${ic('search')}
-      <input id="sq" type="search" placeholder="מה מחפשים?" autocomplete="off" enterkeyhint="search" value="${esc(searchQuery)}"></label></div>
-    <div id="sres"></div>`;
-  const input=p.querySelector('#sq');
-  input.addEventListener('input', ()=>{ searchQuery=input.value; renderSearchResults(); });
-  renderSearchResults();
+  if(searchOpen) renderSearchResults();
 }
 function highlight(text, q){
   const i=text.toLowerCase().indexOf(q.toLowerCase());
   if(i<0||!q) return esc(text);
   return esc(text.slice(0,i))+'<mark>'+esc(text.slice(i,i+q.length))+'</mark>'+esc(text.slice(i+q.length));
 }
+// Location rows for search: icon, name (+ where it is), nested item count.
+function locRowHtml(l, sub, q){
+  return `<button class="row" data-open="${l.id}"><span class="r-icon">${l.icon||getPath(Store.state.locations,l.id)[0]?.icon||'📍'}</span>
+    <span class="r-text"><span>${q?highlight(l.name,q):esc(l.name)}</span>${sub?`<small>${esc(sub)}</small>`:''}</span>
+    <span class="r-count">${countItems(l)}</span>${ic('chev','chev')}</button>`;
+}
 function renderSearchResults(){
   const res=document.getElementById('sres'); if(!res) return;
-  const q=searchQuery.trim();
-  if(!q){ res.innerHTML=`<div class="muted">הקלידו שם של פריט כדי לגלות איפה הוא ברכב.</div>`; return; }
-  const r=searchItems(Store.state.locations,q);
-  res.innerHTML = r.length
-    ? `<div class="sec-head"><span class="sec-label">${r.length===1?'תוצאה אחת':`${r.length} תוצאות`}</span></div>
+  const q=searchQuery.trim(), locs=Store.state.locations;
+  if(!q){
+    // Nothing typed yet: every location, grouped by its row in the car (front to back), like the map.
+    if(ensureZones(Store.state)) Store.save();
+    const html=Store.state.meta.zoneRows.map(r=>{
+      const ls=locs.map((l,i)=>({l,i})).filter(x=>x.l.zone.row===r.id)
+        .sort((a,b)=>ZONE_SIDES.indexOf(a.l.zone.side)-ZONE_SIDES.indexOf(b.l.zone.side) || a.i-b.i).map(x=>x.l);
+      return ls.length ? `<div class="sec-head"><span class="sec-label">${esc(r.name)}</span></div>
+        <div class="group">${ls.map(l=>locRowHtml(l, (l.children||[]).map(c=>c.name).join(' · '))).join('')}</div>` : '';
+    }).join('');
+    res.innerHTML = html || `<div class="muted">אין מיקומים עדיין. לחצו "עריכה" ואז ＋ כדי להוסיף.</div>`;
+  } else {
+    const ql=q.toLowerCase(), found=[];
+    walk(locs, l=>{ if(l.name.toLowerCase().includes(ql)) found.push(l); });
+    const r=searchItems(locs,q);
+    const locHtml = found.length ? `<div class="sec-head"><span class="sec-label">מיקומים</span></div>
+      <div class="group">${found.map(l=>locRowHtml(l, getPath(locs,l.id).slice(0,-1).map(x=>x.name).join(' / '), q)).join('')}</div>` : '';
+    const itemHtml = r.length ? `<div class="sec-head"><span class="sec-label">${r.length===1?'פריט אחד':`${r.length} פריטים`}</span></div>
        <div class="group">${r.map(x=>{
-         const top=getPath(Store.state.locations,x.location.id)[0];
+         const top=getPath(locs,x.location.id)[0];
          return `<button class="row result" data-id="${x.location.id}">
            <span class="r-icon">${x.location.icon||top?.icon||'📦'}</span>
            <span class="r-text"><span>${highlight(x.item.name,q)}${wrenchHtml(x.item)}${(x.item.qty||1)>1?` <span class="it-qty-badge">×${x.item.qty}</span>`:''}</span><small>${esc(x.path)}</small></span>
            ${ic('chev','chev')}</button>`;
-       }).join('')}</div>`
-    : `<div class="muted">לא נמצא פריט בשם "${esc(q)}".</div>`;
+       }).join('')}</div>` : '';
+    res.innerHTML = locHtml+itemHtml || `<div class="muted">לא נמצא פריט או מיקום בשם "${esc(q)}".</div>`;
+  }
   res.querySelectorAll('.result').forEach(b=>b.addEventListener('click', ()=>openLocationView(b.dataset.id)));
+  res.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click', ()=>openLocationView(b.dataset.open)));
 }
 
 /* ---------- More tab: backup / restore / gaps / reminders ---------- */
@@ -1834,7 +1534,8 @@ function renderViewBody(){
   const cols=gridColsOf(loc), gridStyle=`grid-template-columns:repeat(${cols},minmax(0,1fr))`;
   const arranging=viewArranging && n>=2;
   const animate = viewAnimatedFor!==viewCurrentId; viewAnimatedFor=viewCurrentId;
-  const subtitle=[loc.category, plural(total,'פריט','פריטים'), n?plural(n,'תת-מיקום','תתי-מיקומים'):''].filter(Boolean).join(' · ');
+  const rowName=Store.state.locations.includes(loc) ? (Store.state.meta.zoneRows||[]).find(r=>r.id===loc.zone?.row)?.name : '';
+  const subtitle=[rowName, plural(total,'פריט','פריטים'), n?plural(n,'תת-מיקום','תתי-מיקומים'):''].filter(Boolean).join(' · ');
 
   const tiles = !n ? '' : arranging ? `<div class="sec-head"><span class="sec-label">סידור תתי-מיקומים</span></div>
     <div class="arr-cols"><span>עמודות</span>${[1,2,3,4].map(k=>`<button class="chip-btn${cols===k?' on':''}" data-cols="${k}">${k}</button>`).join('')}</div>
@@ -2105,6 +1806,7 @@ function openSplitDialog(id){
 }
 
 /* ---------- Edit / delete / create location ---------- */
+// Picker reads like the car seen from above (RTL): passenger on the right, driver on the left (Israel).
 const ZONE_SIDE_LABEL = {driver:'נהג', center:'אמצע', passenger:'נוסע'};
 const ZONE_SIZE_LABEL = {auto:'אוטומטי', s:'קטן', m:'בינוני', l:'רחב'};
 // Row / side / size pickers for a top-level location (zones view placement).
@@ -2112,8 +1814,8 @@ function zoneFieldsHtml(zone){
   const rows=Store.state.meta.zoneRows;
   return `<div class="form-group">
       <label class="field"><span>שורה ברכב</span><select id="lm-row">${rows.map(r=>`<option value="${esc(r.id)}"${r.id===zone.row?' selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
-      <div class="field"><span>צד</span><div class="seg-pick" id="lm-side">${ZONE_SIDES.map(sd=>`<button type="button" data-side="${sd}" class="${sd===zone.side?'on':''}">${ZONE_SIDE_LABEL[sd]}</button>`).join('')}</div></div>
-      <label class="field"><span>גודל באזורים</span><select id="lm-size">${Object.entries(ZONE_SIZE_LABEL).map(([k,v])=>`<option value="${k}"${k===(zone.size||'auto')?' selected':''}>${v}</option>`).join('')}</select></label>
+      <div class="field"><span>צד</span><div class="seg-pick" id="lm-side">${[...ZONE_SIDES].reverse().map(sd=>`<button type="button" data-side="${sd}" class="${sd===zone.side?'on':''}">${ZONE_SIDE_LABEL[sd]}</button>`).join('')}</div></div>
+      <label class="field"><span>גודל במפה</span><select id="lm-size">${Object.entries(ZONE_SIZE_LABEL).map(([k,v])=>`<option value="${k}"${k===(zone.size||'auto')?' selected':''}>${v}</option>`).join('')}</select></label>
     </div>`;
 }
 function wireZoneFields(modal){
@@ -2126,10 +1828,9 @@ function readZoneFields(modal){
            side:modal.querySelector('#lm-side .on')?.dataset.side || 'center',
            size:modal.querySelector('#lm-size').value || 'auto' };
 }
-function locationFormHtml(name, placeholder, category, icon, color){
+function locationFormHtml(name, placeholder, icon, color){
   return `<div class="form-group">
       <label class="field"><span>שם</span><input id="lm-name" value="${esc(name)}" placeholder="${esc(placeholder||'')}" autocomplete="off"></label>
-      ${categoryFieldHtml(category)}
       <div class="row-2">
         <label class="field"><span>אייקון</span><input id="lm-icon" value="${esc(icon||'')}" maxlength="4" placeholder="📍"></label>
         <label class="field"><span>צבע</span><input id="lm-color" type="color" value="${color||'#0a84ff'}"></label>
@@ -2143,7 +1844,7 @@ function openEditDialog(id){
   const modal=makeSheet();
   modal.innerHTML=headHtml('עריכת מיקום')+`
     <div class="modal-body">
-      ${locationFormHtml(loc.name, '', loc.category, loc.icon, loc.color)}
+      ${locationFormHtml(loc.name, '', loc.icon, loc.color)}
       ${isTop?zoneFieldsHtml(loc.zone):''}
       <div class="btn-row">
         <button class="btn go" id="lm-save">שמירה</button>
@@ -2151,13 +1852,12 @@ function openEditDialog(id){
       </div>
     </div>`;
   modal.querySelector('[data-x]').addEventListener('click', ()=>closeSheetOf(modal));
-  wireCategoryField(modal); if(isTop) wireZoneFields(modal);
+  if(isTop) wireZoneFields(modal);
   modal.querySelector('#lm-save').addEventListener('click', ()=>{
     const zone = isTop ? readZoneFields(modal) : null;
     Store.mutate(()=>{ const l=findLocation(Store.state.locations,id);
       if(zone) l.zone=zone;
       l.name=modal.querySelector('#lm-name').value.trim()||l.name;
-      l.category=readCategory(modal);
       l.icon=modal.querySelector('#lm-icon').value.trim();
       l.color=modal.querySelector('#lm-color').value;
     });
@@ -2188,20 +1888,17 @@ function openCreateLocationDialog(parentId, presetZone){
   if(parentId && !parent) return;
   const isSub = !!parent;
   const title = isSub ? 'תת-מיקום חדש' : 'מיקום חדש';
-  const defCat  = isSub ? (parent.category||'') : 'כללי';
   const defIcon = isSub ? '' : '📍';
-  const fromZones = !isSub && (!!presetZone || mapView()==='zones');
   if(!isSub && ensureZones(Store.state)) Store.save();
   const rows = Store.state.meta.zoneRows;
   const formZone = isSub ? null
     : presetZone ? {row:presetZone.row, side:presetZone.side, size:'auto'}
-    : fromZones ? {row:rows[0].id, side:'center', size:'auto'}
-    : zoneFromXY(.5, .5, rows);
+    : {row:rows[0].id, side:'center', size:'auto'};
   const modal=makeSheet();
   modal.innerHTML=headHtml(title)+`
     <div class="modal-body">
       ${isSub?`<p class="form-note">בתוך "${esc(parent.name)}"</p>`:''}
-      ${locationFormHtml('', isSub?'למשל: תא עליון':'למשל: תא כפפות', defCat, defIcon, '')}
+      ${locationFormHtml('', isSub?'למשל: תא עליון':'למשל: תא כפפות', defIcon, '')}
       ${isSub?'':zoneFieldsHtml(formZone)}
       ${isSub?'':'<p class="form-note">אחרי היצירה המיקום יופיע ברכב — אפשר לשנות שורה וצד בעריכה.</p>'}
       <div class="btn-row">
@@ -2211,18 +1908,17 @@ function openCreateLocationDialog(parentId, presetZone){
     </div>`;
   modal.querySelector('[data-x]').addEventListener('click', ()=>closeSheetOf(modal));
   modal.querySelector('#lm-cancel').addEventListener('click', ()=>closeSheetOf(modal));
-  wireCategoryField(modal); if(!isSub) wireZoneFields(modal);
+  if(!isSub) wireZoneFields(modal);
   modal.querySelector('#lm-create').addEventListener('click', ()=>{
     const name=modal.querySelector('#lm-name').value.trim();
     if(!name){ modal.querySelector('#lm-name').focus(); return; }
     const props={
       name,
-      category:readCategory(modal),
       icon:modal.querySelector('#lm-icon').value.trim(),
       color:modal.querySelector('#lm-color').value
     };
     const zone = isSub ? null : readZoneFields(modal);
-    if(zone && fromZones) Object.assign(props, xyFromZone(zone, Store.state.meta.zoneRows));
+    if(zone) Object.assign(props, xyFromZone(zone, Store.state.meta.zoneRows));   // x/y kept for older app versions reading a backup
     let created; Store.mutate(()=>{
       const target = isSub ? findLocation(Store.state.locations,parentId).children : Store.state.locations;
       created=addLocation(target, props);
@@ -2233,62 +1929,6 @@ function openCreateLocationDialog(parentId, presetZone){
     else { App.tab='map'; App.editMode=true; renderApp(); }   // show the new pin on the map for positioning
   });
   setTimeout(()=>modal.querySelector('#lm-name')?.focus(), 0);
-}
-
-/* ---------- Locations tab (category tree) ---------- */
-function openListModal(){ switchTab('list'); }
-function renderListBody(){
-  if(!listModal) return;
-  const groups={};
-  Store.state.locations.forEach(l=>{ (groups[l.category||'כללי'] ||= []).push(l); });
-  // Top-level rows only — sub-locations are hidden here (open a location to see them).
-  // The count already includes everything nested inside via countItems().
-  const rowFor=(l)=>`<button class="tree-row" data-open="${l.id}"><span class="tr-icon">${l.icon||'📍'}</span><span class="tr-name">${esc(l.name)}</span><span class="tr-count">${countItems(l)}</span>${ic('chev','chev')}</button>`;
-  const html=Object.entries(groups).map(([cat,list])=>{
-    const collapsed=listCollapsed.has(cat);
-    const catItems=list.reduce((n,l)=>n+countItems(l),0);
-    return `<div class="cat-head">`+
-        `<button class="cat-label${collapsed?' collapsed':''}" data-cat="${esc(cat)}">`+
-          `<span class="cat-chevron">${ic('down')}</span><span class="cat-name">${esc(cat)}</span><span class="cat-count">· ${plural(catItems,'פריט','פריטים')}</span></button>`+
-        (App.editMode?`<button class="cat-edit" data-catedit="${esc(cat)}">שינוי שם</button>`:'')+
-      `</div>`+
-      `<div class="tree"${collapsed?' hidden':''}>${list.map(rowFor).join('')}</div>`;
-  }).join('');
-  listModal.innerHTML = html || `<div class="muted">אין מיקומים עדיין. לחצו + כדי להוסיף.</div>`;
-  listModal.querySelectorAll('[data-cat]').forEach(b=>b.addEventListener('click', ()=>{
-    const c=b.dataset.cat; if(listCollapsed.has(c)) listCollapsed.delete(c); else listCollapsed.add(c);
-    renderListBody();
-  }));
-  listModal.querySelectorAll('[data-catedit]').forEach(b=>b.addEventListener('click', e=>{
-    e.stopPropagation(); openCategoryRenameDialog(b.dataset.catedit);
-  }));
-  listModal.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click', ()=>openLocationView(b.dataset.open)));
-}
-// Rename a category — applies to every top-level location in that group.
-function openCategoryRenameDialog(cat){
-  const modal=makeSheet();
-  modal.innerHTML=headHtml('שינוי שם קטגוריה')+`
-    <div class="modal-body">
-      <div class="form-group"><label class="field"><span>שם</span><input id="cat-name" value="${esc(cat)}"></label></div>
-      <p class="form-note">השינוי יחול על כל המיקומים בקטגוריה זו.</p>
-      <div class="btn-row">
-        <button class="btn go" id="cat-save">שמירה</button>
-        <button class="btn" id="cat-cancel">ביטול</button>
-      </div>
-    </div>`;
-  modal.querySelector('[data-x]').addEventListener('click', ()=>closeSheetOf(modal));
-  modal.querySelector('#cat-cancel').addEventListener('click', ()=>closeSheetOf(modal));
-  modal.querySelector('#cat-save').addEventListener('click', ()=>{
-    const val=modal.querySelector('#cat-name').value.trim();
-    if(!val){ modal.querySelector('#cat-name').focus(); return; }
-    if(val!==cat){
-      Store.mutate(()=>renameCategory(Store.state.locations, cat, val));
-      if(listCollapsed.has(cat)){ listCollapsed.delete(cat); listCollapsed.add(val); }  // keep collapse state
-    }
-    closeSheetOf(modal);
-    renderListBody();
-  });
-  setTimeout(()=>{ const n=modal.querySelector('#cat-name'); n.focus(); n.select(); }, 0);
 }
 
 /* =========================================================================
@@ -2304,7 +1944,7 @@ function setSaveStatus(state){
 function wireToolbar(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click', ()=>switchTab(b.dataset.tab)));
   const ed=document.getElementById('btn-edit');
-  if(ed) ed.addEventListener('click', ()=>{ App.editMode=!App.editMode; renderApp(); });
+  if(ed) ed.addEventListener('click', ()=>{ App.editMode=!App.editMode; searchOpen=false; searchQuery=''; renderApp(); });
   const addLocBtn=document.getElementById('btn-add-loc');
   if(addLocBtn) addLocBtn.addEventListener('click', ()=>openCreateLocationDialog());
   const hintX=document.querySelector('[data-hint-x]');
@@ -2356,7 +1996,7 @@ function importJson(e){
         try{ await restorePhotos(obj); }catch(err){ alert('חלק מהתמונות לא שוחזרו.'); }
         await Store.replaceFromImport(obj);
         Photos.gc(Store.state).catch(()=>{});
-        viewLoc=null; viewCurrentId=null; listModal=null;
+        viewLoc=null; viewCurrentId=null;
         document.querySelectorAll('.modal-backdrop').forEach(x=>x.remove());
         renderApp();
       });
@@ -2385,8 +2025,8 @@ function runSelfTests(){
     localStorage.removeItem(BACKUP_KEY);                       // never backed up → stale
     const where=tab=>{ App.tab=tab; renderApp(); renderStats();
       return {header:!!document.querySelector('header #backup-chip'), panel:!!document.querySelector('#more-panel #backup-chip'), dot:!!document.querySelector('[data-tab="more"] .tab-dot')}; };
-    const m=where('map'), l=where('list'), mo=where('more');
-    assert('backup: reminder only under More, not in the header', !m.header && !l.header && !m.panel && m.dot && mo.panel && !mo.header && mo.dot, JSON.stringify({m,l,mo}));
+    const m=where('map'), mo=where('more');
+    assert('backup: reminder only under More, not in the header', !m.header && !m.panel && m.dot && mo.panel && !mo.header && mo.dot, JSON.stringify({m,mo}));
     if(savedB===null) localStorage.removeItem(BACKUP_KEY); else localStorage.setItem(BACKUP_KEY,savedB);
     Store.state=ss; App.tab=st;
   })();
@@ -2591,6 +2231,46 @@ function runSelfTests(){
     closeSheetOf(viewLoc); viewSelecting=false;
     Store.state=ss; [viewLoc,viewCurrentId,viewOpenItem]=sv;
   })();
+
+  // zones: drag a location onto another to swap their places
+  (function(){
+    const savedState=Store.state, savedPref=localStorage.getItem(UI_KEY), sv=[App.tab,App.editMode,viewLoc,viewCurrentId];
+    const mkL=(id,row,side)=>({id,name:'L'+id,category:'כללי',x:.5,y:.5,icon:'',color:'',children:[],items:[],zone:{row,side,size:'auto'}});
+    const fresh=()=>{ Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS),maintTasks:[],gaps:[]},
+      locations:[mkL('d','front','driver'),mkL('p1','front','passenger'),mkL('p2','front','passenger'),mkL('c','cargo','center')]}; };
+    const z=id=>Store.state.locations.find(l=>l.id===id).zone, order=()=>Store.state.locations.map(l=>l.id).join();
+    fresh(); swapZonePlaces('d','c');
+    assert('zone swap: two locations trade row and side', z('d').row==='cargo'&&z('d').side==='center'&&z('c').row==='front'&&z('c').side==='driver', JSON.stringify([z('d'),z('c')]));
+    fresh(); swapZonePlaces('p1','p2');
+    assert('zone swap: stacked locations on one side trade order', order()==='d,p2,p1,c', order());
+    if(viewLoc) closeSheetOf(viewLoc);
+    UiPref.set({view:'zones'}); App.tab='map';
+    const cell=id=>document.querySelector('.zcell[data-id="'+id+'"]');
+    const ctr=id=>{ const r=cell(id).getBoundingClientRect(); return [r.left+r.width/2, r.top+r.height/2]; };
+    const ev=(el,type,[x,y],pt='mouse')=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:9,pointerType:pt,clientX:x,clientY:y,isPrimary:true,button:0}));
+    fresh(); App.editMode=false; renderApp();
+    { const a=ctr('d'); ev(cell('d'),'pointerdown',a); ev(cell('d'),'pointermove',[a[0]+30,a[1]+30]);
+      const lifted=!!document.querySelector('.zcell.zdragging'); ev(cell('d'),'pointerup',[a[0]+30,a[1]+30]);
+      assert('zone drag: nothing lifts outside edit mode', !lifted && order()==='d,p1,p2,c'); }
+    fresh(); App.editMode=true; renderApp();
+    { const a=ctr('d'), b=ctr('c'); ev(cell('d'),'pointerdown',a); ev(cell('d'),'pointermove',[a[0]+6,a[1]+6]);
+      const lifted=cell('d').classList.contains('zdragging'); ev(cell('d'),'pointermove',b);
+      const marked=cell('c').classList.contains('zdrop'); ev(cell('d'),'pointerup',b);
+      assert('zone drag: lifted, target marked, drop swaps', lifted && marked && z('d').row==='cargo' && z('c').side==='driver', JSON.stringify({lifted,marked,d:z('d')}));
+      cell('d').click();
+      assert('zone drag: the click after a drop does not open the location', !viewLoc);
+      assert('zone drag: no leftovers after drop', !document.querySelector('.zdragging,.zdrop')); }
+    fresh(); renderApp();
+    { const a=ctr('d'), b=ctr('c'); ev(cell('d'),'pointerdown',a); ev(cell('d'),'pointermove',[a[0]+6,a[1]+6]); ev(cell('d'),'pointermove',b); ev(cell('d'),'pointercancel',b);
+      assert('zone drag: a cancelled drag changes nothing', z('d').row==='front' && !document.querySelector('.zdragging,.zdrop')); }
+    { const a=ctr('d'), b=ctr('c'); ev(cell('d'),'pointerdown',a,'touch'); ev(cell('d'),'pointermove',[a[0],a[1]+25],'touch'); ev(cell('d'),'pointermove',b,'touch'); ev(cell('d'),'pointerup',b,'touch');
+      assert('zone drag: a quick touch swipe scrolls, it does not drag', z('d').row==='front' && !document.querySelector('.zdragging')); }
+    { const a=ctr('d'); ev(cell('d'),'pointerdown',a); ev(cell('d'),'pointermove',[a[0]+6,a[1]+6]); ev(cell('d'),'pointerup',[a[0]+6,a[1]+6]);
+      assert('zone drag: dropping on no location changes nothing', order()==='d,p1,p2,c' && z('d').row==='front'); }
+    if(viewLoc) closeSheetOf(viewLoc);
+    Store.state=savedState; if(savedPref===null) localStorage.removeItem(UI_KEY); else localStorage.setItem(UI_KEY,savedPref);
+    zoneNoClickUntil=0; [App.tab,App.editMode,viewLoc,viewCurrentId]=sv;
+  })();
   assert('backup: file name is always the same', typeof backupFileName==='function' && backupFileName()===BACKUP_FILE_NAME && BACKUP_FILE_NAME==='Loadout-backup.json' && !/\d{4}-\d\d/.test(backupFileName()), typeof backupFileName==='function'?backupFileName():'missing');
   Store.reset(SEED); Store.load();
   assert('store loads seed version 1', Store.state.version===1, 'version mismatch');
@@ -2695,102 +2375,39 @@ function runSelfTests(){
     viewLoc=savedViewLoc; viewCurrentId=savedViewId; App.editMode=savedEdit;
   })();
 
-  // renameCategory (pure): renames the group across top-level locations
+  // car screen: the only map; search lives on it and an empty search lists every location by row; no location categories
   (function(){
-    const ls=[{id:'a',name:'A',category:'פנים',children:[],items:[]},
-              {id:'b',name:'B',category:'',children:[],items:[]},
-              {id:'c',name:'C',category:'תא מטען',children:[],items:[]}];
-    assert('renameCategory renames matching', renameCategory(ls,'פנים','חוץ')===1 && ls[0].category==='חוץ');
-    assert('renameCategory hits default group', renameCategory(ls,'כללי','שונות')===1 && ls[1].category==='שונות');
-    assert('renameCategory leaves others', ls[2].category==='תא מטען');
-  })();
-
-  // list view: groups by category; collapse must actually HIDE the tree (computed display:none)
-  (function(){
-    const savedList=listModal, savedCollapsed=[...listCollapsed];
-    listCollapsed.clear();
-    Store.state={version:1,car:{},meta:{},locations:[
-      {id:'x',name:'X',category:'פנים',x:.1,y:.1,icon:'',children:[
-        {id:'xsub',name:'Xsub',x:.1,y:.1,icon:'',children:[],items:[{id:'is',name:'s',qty:1,checked:false,note:''}]}
-      ],items:[{id:'ix',name:'a',qty:1,checked:false,note:''}]},
-      {id:'y',name:'Y',category:'תא מטען',x:.2,y:.2,icon:'',children:[],items:[]}
-    ]};
-    listModal=makeSheet();
-    renderListBody();
-    const cats=[...listModal.querySelectorAll('[data-cat]')].map(b=>b.dataset.cat);
-    assert('list: groups by category', cats.length===2 && cats.includes('פנים') && cats.includes('תא מטען'), `got ${cats}`);
-    // sub-locations must NOT appear as rows in this list; only the top-level parent
-    const openIds=[...listModal.querySelectorAll('[data-open]')].map(b=>b.dataset.open);
-    assert('list: hides sub-locations', openIds.includes('x') && !openIds.includes('xsub'), `got ${openIds}`);
-    assert('list: parent count includes nested items', listModal.querySelector('[data-open="x"] .tr-count').textContent==='2', 'expected 2 (own + nested)');
-    const treeOf=(c)=>listModal.querySelector(`[data-cat="${c}"]`).closest('.cat-head').nextElementSibling;
-    const shown=(el)=>getComputedStyle(el).display!=='none';
-    assert('list: tree visible by default', shown(treeOf('פנים')), 'tree hidden initially');
-    listModal.querySelector('[data-cat="פנים"]').click();          // collapse
-    assert('list: collapse hides tree (computed)', !shown(treeOf('פנים')), 'collapsed tree still visible');
-    listModal.querySelector('[data-cat="פנים"]').click();          // expand
-    assert('list: expand shows tree again', shown(treeOf('פנים')), 'expand did not show tree');
-    assert('list: no rename links outside edit mode', !listModal.querySelector('[data-catedit]'));
-    // rename category through the edit dialog (edit mode)
-    const savedEditL=App.editMode; App.editMode=true; renderListBody();
-    listModal.querySelector('[data-catedit="תא מטען"]').click();
-    App.editMode=savedEditL;
-    const dlg=[...document.querySelectorAll('.modal-backdrop')].pop();
-    dlg.querySelector('#cat-name').value='מטען';
-    dlg.querySelector('#cat-save').click();
-    assert('list: rename via dialog updates location', findLocation(Store.state.locations,'y').category==='מטען');
-    assert('list: category header renamed', [...listModal.querySelectorAll('[data-cat]')].some(b=>b.dataset.cat==='מטען'));
-    dlg.remove();
-    closeSheetOf(listModal); listModal=savedList;
-    listCollapsed.clear(); savedCollapsed.forEach(c=>listCollapsed.add(c));
-  })();
-
-  // category dropdown: categoryList lists distinct in-use categories; the picker
-  // offers them plus a "new category" escape hatch, and readCategory reads either.
-  (function(){
-    Store.state={version:1,car:{},meta:{},locations:[
-      {id:'a',name:'A',category:'פנים',children:[],items:[]},
-      {id:'b',name:'B',category:'תא מטען',children:[],items:[]},
-      {id:'c',name:'C',category:'פנים',children:[],items:[]}
-    ]};
-    const cl=categoryList();
-    assert('categoryList distinct + first-seen', cl.join(',')==='פנים,תא מטען', `got ${cl}`);
-    // build a picker in a detached container and exercise it
-    const box=document.createElement('div');
-    box.innerHTML=categoryFieldHtml('תא מטען');
-    wireCategoryField(box);
-    const sel=box.querySelector('#lm-cat-sel'), nw=box.querySelector('#lm-cat-new');
-    assert('picker: current preselected', sel.value==='תא מטען');
-    assert('picker: lists existing options', [...sel.options].some(o=>o.value==='פנים'));
-    assert('picker: has new-category option', [...sel.options].some(o=>o.value==='__new__'));
-    assert('picker: new input hidden initially', nw.hidden===true);
-    assert('readCategory: returns selection', readCategory(box)==='תא מטען');
-    // switch to "new category" → input reveals, readCategory returns its trimmed value
-    sel.value='__new__'; sel.dispatchEvent(new Event('change'));
-    assert('picker: new input revealed', nw.hidden===false);
-    nw.value='  גג  ';
-    assert('readCategory: reads new value trimmed', readCategory(box)==='גג');
-    // categoryFieldHtml prepends a current category not already in use
-    const box2=document.createElement('div');
-    box2.innerHTML=categoryFieldHtml('קטגוריה נדירה');
-    const sel2=box2.querySelector('#lm-cat-sel');
-    assert('picker: prepends unknown current', sel2.value==='קטגוריה נדירה' && [...sel2.options].some(o=>o.value==='פנים'));
-    // categoryList never empty
-    Store.state={version:1,car:{},meta:{},locations:[]};
-    assert('categoryList non-empty fallback', categoryList().join(',')==='כללי');
-    // end-to-end: creating a top-level location via the "new category" path persists it
-    Store.state={version:1,car:{},meta:{},locations:[
-      {id:'a',name:'A',category:'פנים',x:.5,y:.5,icon:'',color:'',children:[],items:[]}
-    ]};
-    const savedEdit2=App.editMode;
-    openCreateLocationDialog();
-    const dlg2=[...document.querySelectorAll('.modal-backdrop')].pop();
-    dlg2.querySelector('#lm-name').value='ערכת עזרה';
-    const s=dlg2.querySelector('#lm-cat-sel'); s.value='__new__'; s.dispatchEvent(new Event('change'));
-    dlg2.querySelector('#lm-cat-new').value='חירום';
-    dlg2.querySelector('#lm-create').click();
-    assert('create-top: new category persisted', Store.state.locations.some(l=>l.name==='ערכת עזרה' && l.category==='חירום'));
-    dlg2.remove(); App.editMode=savedEdit2;
+    const ss=Store.state, st=App.tab, se=App.editMode, sq=searchQuery, so=searchOpen, sv=[viewLoc,viewCurrentId];
+    const mk=(id,name,row,extra)=>Object.assign({id,name,category:'',x:.5,y:.5,icon:'',color:'',children:[],items:[],zone:{row,side:'center',size:'auto'}},extra||{});
+    Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS),maintTasks:[],gaps:[]},locations:[
+      mk('t','ארגז','cargo',{items:[{id:'i1',name:'פנס ראש',qty:1,note:''}]}),
+      mk('d','מושב נהג','front',{children:[{id:'s1',name:'תא פיוזים',category:'',x:0,y:0,icon:'',color:'',children:[],items:[{id:'i2',name:'פיוז',qty:1,note:''}]}]})]};
+    const panel=()=>document.querySelector('.map-panel'), searching=()=>panel().classList.contains('searching');
+    searchQuery=''; searchOpen=false; App.tab='map'; App.editMode=false; renderApp();
+    assert('tabs: only car and more', [...document.querySelectorAll('.tabbar [data-tab]')].map(b=>b.dataset.tab).join()==='map,more');
+    assert('car search: search box on the car screen, map showing', !!document.getElementById('sq') && !!document.querySelector('.zones-car') && !searching());
+    document.getElementById('sq').dispatchEvent(new Event('focus'));
+    const heads=[...document.querySelectorAll('#sres .sec-label')].map(e=>e.textContent), ids=[...document.querySelectorAll('#sres [data-open]')].map(b=>b.dataset.open);
+    assert('car search: empty search lists locations by row, front to back', searching() && heads.join()==='מושבים קדמיים,תא מטען' && ids.join()==='d,t', JSON.stringify({heads,ids}));
+    const inp=document.getElementById('sq'); inp.value='פ'; inp.dispatchEvent(new Event('input'));
+    const items=document.querySelectorAll('#sres .result').length, locs=[...document.querySelectorAll('#sres [data-open]')].map(b=>b.dataset.open);
+    assert('car search: typing finds items and locations (sub-locations too)', items===2 && locs.join()==='s1', JSON.stringify({items,locs}));
+    document.querySelector('#sres [data-open="s1"]').click();
+    assert('car search: a location result opens it', viewCurrentId==='s1');
+    closeSheetOf(viewLoc); viewLoc=null; viewCurrentId=null;
+    document.getElementById('sq-cancel').click();
+    assert('car search: cancel clears and shows the map again', searchQuery==='' && !searching() && document.getElementById('sq').value==='');
+    document.getElementById('sq').dispatchEvent(new Event('focus'));
+    document.getElementById('btn-edit').click();
+    assert('car search: edit mode closes and hides search', App.editMode && !searchOpen && !document.getElementById('sq'));
+    openEditDialog('t');
+    const dlg=[...document.querySelectorAll('.modal')].pop();
+    assert('location form: no category field', !dlg.querySelector('#lm-cat-sel') && !!dlg.querySelector('#lm-row'));
+    closeSheetOf(dlg);
+    openLocationView('t');
+    assert('location sheet: subtitle names the row', viewLoc.querySelector('.loc-hero p').textContent.startsWith('תא מטען ·'), viewLoc.querySelector('.loc-hero p').textContent);
+    closeSheetOf(viewLoc);
+    Store.state=ss; App.tab=st; App.editMode=se; searchQuery=sq; searchOpen=so; [viewLoc,viewCurrentId]=sv;
   })();
 
   // rename an item through the inline item editor
@@ -2808,23 +2425,6 @@ function runSelfTests(){
     inp2.value='   '; inp2.dispatchEvent(new Event('change'));
     assert('rename: empty name rejected', findLocation(Store.state.locations,'r').items[0].name==='פנס ראש' && inp2.value==='פנס ראש');
     closeSheetOf(viewLoc); viewLoc=savedViewLoc; viewCurrentId=savedViewId; viewOpenItem=savedOpen;
-  })();
-
-  // pinch that ends one finger at a time must not leave the map stuck in "pinching" (blocks pin dragging)
-  (function(){
-    const savedTab=App.tab, savedPref=localStorage.getItem(UI_KEY); App.tab='map'; UiPref.set({view:'drawing'}); renderApp();
-    const vp=document.getElementById('viewport');
-    if(vp && typeof Touch==='function' && typeof TouchEvent==='function'){
-      const T=(id,x,y)=>new Touch({identifier:id,target:vp,clientX:x,clientY:y});
-      const fire=(type,touches,changed)=>vp.dispatchEvent(new TouchEvent(type,{touches,changedTouches:changed,targetTouches:touches,bubbles:true,cancelable:true}));
-      const a=T(1,150,400), b=T(2,250,500);
-      fire('touchstart',[a,b],[a,b]); fire('touchend',[a],[b]); fire('touchend',[],[a]);
-      assert('map: pinch released finger-by-finger clears pinching', mapGesture.pinching===false);
-      mapGesture.pinching=true; fire('touchstart',[a],[a]); fire('touchend',[],[a]);
-      assert('map: new one-finger touch clears a stuck pinch', mapGesture.pinching===false);
-    } else assert('map: touch events available for pinch test', true);
-    mapGesture.pinching=false; mapGesture.blockClickUntil=0; App.tab=savedTab;
-    if(savedPref===null) localStorage.removeItem(UI_KEY); else localStorage.setItem(UI_KEY,savedPref);
   })();
 
   // zones: data model, migration, guessing between views
@@ -2856,32 +2456,22 @@ function runSelfTests(){
     Store.state=saved;
   })();
 
-  // zones view: rendering + drawing/zones toggle
+  // zones view: rendering
   (function(){
     const savedPref=localStorage.getItem(UI_KEY), savedTab=App.tab, savedEdit=App.editMode;
     const mkL=(id,name,row,side,extra)=>Object.assign({id,name,category:'כללי',x:.5,y:.5,icon:'',color:'',children:[],items:[],zone:{row,side,size:'auto'}},extra||{});
     const fresh=locs=>{ Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS)},locations:locs}; };
     fresh([mkL('fp','נוסע','front','passenger'),mkL('fd','נהג','front','driver'),mkL('c1','מטען','cargo','center')]);
-    App.tab='map'; App.editMode=false; UiPref.set({view:'drawing'}); renderApp();
-    document.querySelector('#view-seg [data-view="zones"]').click();
-    const ok1=!!document.querySelector('.zones-car') && !document.querySelector('#viewport .dot') && UiPref.get().view==='zones' && !document.getElementById('z-in');
-    document.querySelector('#view-seg [data-view="drawing"]').click();
-    assert('zones: toggle switches view and persists', ok1 && !!document.querySelector('#car-map .dot') && UiPref.get().view==='drawing');
-    { const zs=[mapZoom,mapTx,mapTy], cm=document.getElementById('car-map');
-      mapHomeView(); applyTransform();
-      const home=mapZoom===HOME_ZOOM && mapTy<0 && !cm.classList.contains('show-labels');
-      mapZoom=LABEL_ZOOM; applyTransform();
-      assert('drawing: opens framed on the cabin; pin names show once zoomed in', home && cm.classList.contains('show-labels'));
-      [mapZoom,mapTx,mapTy]=zs; }
+    App.tab='map'; App.editMode=false; UiPref.set({view:'drawing'}); renderApp();   // an old saved "drawing" choice is ignored
+    assert('car tab: the zones map is the only view (no drawing, toggle or zoom)', !!document.querySelector('.zones-car') && !document.getElementById('view-seg') && !document.querySelector('.car-svg,.dot,#z-in'));
     localStorage.removeItem(UI_KEY);
-    assert('zones: zones is the default view on a fresh device', mapView()==='zones');
     App.editMode=true; renderApp();
     const hx=document.querySelector('.edit-hint [data-hint-x]');
     hx?.click();
     const hintGone=!document.querySelector('.edit-hint'); renderApp();
     assert('edit hint: ✕ hides it and it stays hidden', !!hx && hintGone && !document.querySelector('.edit-hint') && UiPref.get().hintZonesOff===true);
-    switchTab('list');
-    assert('edit mode: switching tabs leaves edit mode', App.editMode===false && !!document.getElementById('btn-edit'));
+    switchTab('more');
+    assert('edit mode: switching tabs leaves edit mode', App.editMode===false);
     App.tab='map'; App.editMode=false;
     UiPref.set({view:'zones'}); renderApp();
     const rowsShown=[...document.querySelectorAll('.zrow')];
@@ -2912,10 +2502,6 @@ function runSelfTests(){
     fresh([mkL('dw','מגירה','drawer','center',{children:[{id:'k1',name:'תא ימין עליון',category:'',x:0,y:0,children:[],items:[{id:'i1',name:'a',qty:1},{id:'i2',name:'b',qty:1}]}]})]); renderApp();
     const tile=document.querySelector('.zcell[data-id="dw"] .zc-grid i');
     assert('zones: drawer compartments show their names and counts', tile && tile.textContent.includes('תא ימין עליון') && tile.textContent.includes('2'), tile&&tile.textContent);
-    App.editMode=true; renderApp();
-    document.querySelector('#view-seg [data-view="drawing"]').click();
-    document.querySelector('#view-seg [data-view="zones"]').click();
-    assert('zones: edit mode kept across toggle', App.editMode===true);
     if(savedPref===null) localStorage.removeItem(UI_KEY); else localStorage.setItem(UI_KEY,savedPref);
     App.tab=savedTab; App.editMode=savedEdit;
   })();
@@ -2941,12 +2527,8 @@ function runSelfTests(){
     document.getElementById('btn-add-loc').click();
     m=lastSheet();
     assert('zones: header plus in zones view defaults to first row, center', m.querySelector('#lm-row')?.value==='dash' && m.querySelector('#lm-side [data-side="center"]')?.classList.contains('on'));
+    assert('zones: side picker reads passenger, centre, driver (driver on the left in RTL)', [...m.querySelectorAll('#lm-side [data-side]')].map(b=>b.dataset.side).join()==='passenger,center,driver');
     closeSheetOf(m);
-    UiPref.set({view:'drawing'}); renderApp(); openCreateLocationDialog(null);
-    m=lastSheet(); m.querySelector('#lm-name').value='מהציור'; m.querySelector('#lm-create').click();
-    const fd=Store.state.locations.find(l=>l.name==='מהציור');
-    assert('zones: drawing-created location gets guessed zone', fd && fd.x===.5 && fd.y===.5 && fd.zone.row==='front' && fd.zone.side==='center', JSON.stringify(fd&&fd.zone));
-    UiPref.set({view:'zones'}); renderApp();
     document.querySelector('.zcell[data-id="m1"] .zc-edit').click();
     m=lastSheet(); m.querySelector('#lm-row').value='rear'; m.querySelector('#lm-side [data-side="passenger"]').click(); m.querySelector('#lm-size').value='l';
     m.querySelector('#lm-save').click();
@@ -3040,9 +2622,9 @@ function runSelfTests(){
     assert('maint: done from editor resets', Store.state.locations[0].items[1].maint.last===todayStr());
     Store.state.locations[0].items[1].maint.last=addDays(todayStr(),-10); viewOpenItem=null; renderViewBody();
     assert('maint: wrench only on overdue item', !!viewLoc.querySelector('.item[data-id="m1"] .it-wrench') && !viewLoc.querySelector('.item[data-id="m0"] .it-wrench'));
-    const savedQ=searchQuery; searchQuery='מטף'; App.tab='search'; renderApp(); renderSearchResults();
+    const savedQ=searchQuery; searchQuery='מטף'; searchOpen=true; App.tab='map'; App.editMode=false; renderApp();
     assert('maint: wrench in search results for overdue item', !!document.querySelector('#sres .it-wrench'));
-    searchQuery=savedQ;
+    searchQuery=savedQ; searchOpen=false;
     closeSheetOf(viewLoc); viewLoc=savedViewLoc; viewCurrentId=savedViewId; viewOpenItem=savedOpen;
   })();
 
@@ -3091,7 +2673,7 @@ function showTestResults(r){
 /* =========================================================================
    9. Bootstrap
    ========================================================================= */
-Store.subscribe(()=>{ renderStats(); renderCarMap(); if(viewLoc) renderViewBody(); if(listModal) renderListBody(); if(App.tab==='search') renderSearchResults(); });
+Store.subscribe(()=>{ renderStats(); renderCarMap(); if(viewLoc) renderViewBody(); if(App.tab==='map' && searchOpen) renderSearchResults(); });
 if(location.search.includes('test')){
   const r=runSelfTests();
   runPhotoTests().then(extra=>{
@@ -3102,7 +2684,7 @@ if(location.search.includes('test')){
   });
 }else{
   async function boot(){ fitAppHeight(); await Store.init(); renderApp(); Photos.gc(Store.state).catch(()=>{}); }
-  ['resize','orientationchange'].forEach(ev=>window.addEventListener(ev, ()=>{ fitAppHeight(); applyTransform(); }));
+  ['resize','orientationchange'].forEach(ev=>window.addEventListener(ev, fitAppHeight));
   // Stop iOS from page-zooming on a pinch (the map handles pinch itself).
   document.addEventListener('gesturestart', e=>e.preventDefault());
   // Offline support (needs https or localhost).
