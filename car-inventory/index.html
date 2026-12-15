@@ -459,6 +459,11 @@ function getPath(locations, id){
   (function rec(list){ for(const l of list){ path.push(l); if(l.id===id) return true; if(l.children && rec(l.children)) return true; path.pop(); } return false; })(locations);
   return path;
 }
+// Areas: the car (default) or home. Only top-level locations carry `area`; everything below takes its root's.
+const isHome=l=>!!l && l.area==='home';
+function areaOf(state, locId){ return isHome(getPath(state.locations||[], locId)[0]) ? 'home' : 'car'; }
+function carLocations(state){ return (state.locations||[]).filter(l=>!isHome(l)); }
+function homeLocations(state){ return (state.locations||[]).filter(isHome); }
 function searchItems(locations, query){
   const q=query.trim().toLowerCase(); if(!q) return []; const out=[];
   walk(locations, (l)=>{ (l.items||[]).forEach(it=>{ if(it.name.toLowerCase().includes(q)) out.push({item:it, location:l, path:getPath(locations,l.id).map(x=>x.name).join(' / ')}); }); });
@@ -557,6 +562,7 @@ function splitLocation(locations, id, newName, itemIds){
     x:Math.min(0.97,(loc.x||0.5)+0.06), y:Math.min(0.97,(loc.y||0.5)+0.06),
     icon:loc.icon||'', color:loc.color||'', children:[], items:moving};
   if(parent===locations && loc.zone) nl.zone={...loc.zone};      // zones view: the new sibling sits in the same row/side
+  if(parent===locations && isHome(loc)) nl.area='home';
   parent.splice(idx+1,0,nl);
   return nl;
 }
@@ -571,6 +577,7 @@ function promoteLocation(locations, id){
   let parent=null; walk(locations,(l)=>{ if(l.children===childArr) parent=l; });
   if(!parent) return null;
   const grandArr=findParentArray(locations,parent.id) || locations;
+  const home=isHome(getPath(locations,id)[0]);
   const parentIdx=grandArr.findIndex(l=>l.id===parent.id);
   const toPromote = childArr.length===2 ? childArr.slice() : [loc];
   toPromote.forEach(c=>{ const i=childArr.indexOf(c); if(i>=0) childArr.splice(i,1); });
@@ -578,7 +585,8 @@ function promoteLocation(locations, id){
     c.x=Math.min(0.95,Math.max(0.05,(parent.x||0.5)+0.06*(k+1)));
     c.y=Math.min(0.95,Math.max(0.05,(parent.y||0.5)+0.06*(k+1)));
     if(!c.icon) c.icon='📍';
-    if(grandArr===locations && parent.zone) c.zone={...parent.zone};   // zones view: stay in the parent's row/side
+    if(grandArr===locations && home) c.area='home';                     // a home place stays home (no zone)
+    else if(grandArr===locations && parent.zone) c.zone={...parent.zone};   // zones view: stay in the parent's row/side
   });
   grandArr.splice(parentIdx+1,0,...toPromote);
   return toPromote;
@@ -599,7 +607,7 @@ function nestLocation(locations, sourceId, targetId){
   source.x=Math.min(0.95,Math.max(0.05,(target.x||0.5)+0.05));   // sit near the new parent on the map
   source.y=Math.min(0.95,Math.max(0.05,(target.y||0.5)+0.05));
   if(!source.icon) source.icon='📁';
-  delete source.zone;                                               // zones are for top-level locations only
+  delete source.zone; delete source.area;                           // zones and area belong to top-level locations only
   return source;
 }
 
@@ -903,9 +911,9 @@ function switchTab(id){
 }
 
 function plural(n, one, many){ return n===1 ? `${one} אחד` : `${n} ${many}`; }
-function inventoryCounts(){
+function inventoryCounts(area='car'){
   let items=0, locs=0;
-  walk(Store.state.locations, (l)=>{ locs++; items+=(l.items||[]).length; });
+  walk(area==='home' ? homeLocations(Store.state) : carLocations(Store.state), (l)=>{ locs++; items+=(l.items||[]).length; });
   return {items, locs};
 }
 function renderStats(){
@@ -955,7 +963,7 @@ function zoneCellHtml(l, selTop){
 function renderZonesMap(){
   const box=document.getElementById('zones-map'); if(!box) return;
   if(ensureZones(Store.state)) Store.save();
-  const rows=Store.state.meta.zoneRows, locs=Store.state.locations;
+  const rows=Store.state.meta.zoneRows, locs=carLocations(Store.state);
   const selTop = viewLoc && viewCurrentId ? getPath(locs,viewCurrentId)[0]?.id : null;
   const rowsHtml=rows.map(r=>{
     const cells=locs.filter(l=>l.zone.row===r.id)
@@ -1245,6 +1253,7 @@ function ensureZones(state){
   if(!Array.isArray(state.meta.zoneRows) || !state.meta.zoneRows.length){ state.meta.zoneRows=deepClone(DEFAULT_ZONE_ROWS); changed=true; }
   const rows=state.meta.zoneRows;
   (state.locations||[]).forEach(l=>{
+    if(isHome(l)){ if('zone' in l){ delete l.zone; changed=true; } return; }   // home places are not on the car map
     if(!zoneValid(l.zone, rows)){
       const byName=ZONE_BY_NAME[l.name];
       l.zone = byName ? {row:nearestRow(byName.row, rows), side:byName.side, size:'auto'}
@@ -1341,7 +1350,7 @@ function renderSearchResults(){
     // Nothing typed yet: every location, grouped by its row in the car (front to back), like the map.
     if(ensureZones(Store.state)) Store.save();
     const html=Store.state.meta.zoneRows.map(r=>{
-      const ls=locs.map((l,i)=>({l,i})).filter(x=>x.l.zone.row===r.id)
+      const ls=carLocations(Store.state).map((l,i)=>({l,i})).filter(x=>x.l.zone.row===r.id)
         .sort((a,b)=>ZONE_SIDES.indexOf(a.l.zone.side)-ZONE_SIDES.indexOf(b.l.zone.side) || a.i-b.i).map(x=>x.l);
       return ls.length ? `<div class="sec-head"><span class="sec-label">${esc(r.name)}</span></div>
         <div class="group">${ls.map(l=>locRowHtml(l, (l.children||[]).map(c=>c.name).join(' · '))).join('')}</div>` : '';
@@ -2775,6 +2784,42 @@ function runSelfTests(){
     switchTab('map');
     assert('out: More hides the section when nothing is out', (Store.mutate(st=>walk(st.locations,l=>(l.items||[]).forEach(it=>setOut(it,false)))), switchTab('more'), !document.getElementById('out-sec')));
     Store.state=ss; App.tab=st; App.editMode=se; [viewLoc,viewCurrentId,viewOpenItem]=sv; [searchQuery,searchOpen]=sq;
+  })();
+
+  // areas: car vs home. Home places are top-level locations with area:'home'; children take the root's area.
+  (function(){
+    const ss=Store.state, st=App.tab, se=App.editMode, sq=[searchQuery,searchOpen,searchView];
+    const S=Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS),maintTasks:[],gaps:[]},locations:[
+      {id:'C',name:'תא כפפות',category:'',x:.5,y:.5,icon:'',color:'',zone:{row:'front',side:'passenger',size:'auto'},children:[],items:[{id:'c1',name:'פנס',qty:1,note:''}]},
+      {id:'H',name:'מחסן',category:'',x:.5,y:.5,icon:'🏚️',color:'',area:'home',items:[],children:[
+        {id:'H1',name:'ארגז 1',category:'',x:.5,y:.5,icon:'',color:'',children:[],items:[{id:'h1',name:'כיסא מתקפל',qty:4,note:''},{id:'h2',name:'שולחן',qty:1,note:''}]},
+        {id:'H2',name:'ארגז 2',category:'',x:.5,y:.5,icon:'',color:'',children:[],items:[]},
+        {id:'H3',name:'מדף',category:'',x:.5,y:.5,icon:'',color:'',children:[],items:[]}]}]};
+    const H=()=>S.locations.find(l=>l.id==='H');
+    assert('areas: areaOf follows the root', areaOf(S,'H1')==='home' && areaOf(S,'H')==='home' && areaOf(S,'C')==='car' && areaOf(S,'nope')==='car');
+    ensureZones(S); S.meta.zonesLayout=null; migrateZones(S);
+    assert('areas: home gets no zone', !('zone' in H()) && zoneValid(S.locations[0].zone, S.meta.zoneRows), JSON.stringify(H().zone));
+    assert('areas: car and home lists', carLocations(S).map(l=>l.id).join()==='C' && homeLocations(S).map(l=>l.id).join()==='H');
+    App.tab='map'; App.editMode=false; searchOpen=false; searchQuery=''; searchView='list'; viewLoc=null; renderApp();
+    assert('areas: zones map shows only car', !document.querySelector('.zcell[data-id="H"]') && !!document.querySelector('.zcell[data-id="C"]'));
+    assert('areas: car header counts car only', /פריט אחד · מיקום אחד/.test(document.getElementById('stats').textContent), document.getElementById('stats').textContent);
+    assert('areas: counts per area', inventoryCounts('home').items===2 && inventoryCounts('home').locs===4 && inventoryCounts().items===1);
+    searchOpen=true; renderApp();
+    assert('areas: empty search lists car rows only', !document.querySelector('#sres [data-open="H"]') && !!document.querySelector('#sres [data-open="C"]'));
+    searchQuery='כיסא'; renderSearchResults();
+    assert('areas: typed search finds home items', !!document.querySelector('#sres .result[data-id="H1"]'));
+    searchQuery=''; searchOpen=false;
+    const legacy={locations:[{id:'a',name:'x'},{id:'b',name:'y',children:[{id:'b1',name:'z'}]}]};
+    assert('areas: backup without area is all car', ['a','b','b1'].every(id=>areaOf(legacy,id)==='car') && homeLocations(legacy).length===0);
+    promoteLocation(S.locations,'H1');
+    const h1=S.locations.find(l=>l.id==='H1');
+    assert('areas: promoting keeps the root area', h1 && h1.area==='home' && !('zone' in h1), JSON.stringify(h1&&{area:h1.area,zone:h1.zone}));
+    const sp=splitLocation(S.locations,'H1','ארגז 1ב',['h2']);
+    assert('areas: splitting a home place stays home', sp.area==='home' && !('zone' in sp));
+    nestLocation(S.locations,'H1','C');
+    const n1=findLocation(S.locations,'H1');
+    assert('areas: nesting takes the new root area', !('area' in n1) && areaOf(S,'H1')==='car');
+    Store.state=ss; App.tab=st; App.editMode=se; [searchQuery,searchOpen,searchView]=sq;
   })();
 
   // photo grid in search
