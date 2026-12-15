@@ -549,6 +549,54 @@ function outEntries(state, today=todayStr()){
     out.push({id:it.id, name:it.name, since:it.out, locId:l.id, sub:getPath(state.locations,l.id).map(x=>x.name).join(' / '), icon:l.icon||getPath(state.locations,l.id)[0]?.icon||'📦', ref:it}); }); });
   return out.sort((a,b)=>a.since<b.since?-1:a.since>b.since?1:0);
 }
+/* ---------- trip lists ----------
+   meta.trips = [{id, name, icon, entries:[{itemId, qty}]}]: templates of what to load for a kind of trip.
+   An entry points at an item anywhere (car or home); its qty is clamped to what there is. */
+function trips(state){ state.meta=state.meta||{}; return Array.isArray(state.meta.trips) ? state.meta.trips : (state.meta.trips=[]); }
+function findTrip(state, id){ return trips(state).find(t=>t.id===id)||null; }
+function findItem(state, itemId){
+  let hit=null; walk(state.locations||[], l=>{ if(!hit){ const it=(l.items||[]).find(i=>i.id===itemId); if(it) hit={item:it, location:l}; } });
+  return hit;
+}
+function tripQty(state, entry){
+  const f=findItem(state, entry.itemId), max=Math.max(1, (f&&f.item.qty)||1);
+  return Math.min(max, Math.max(1, Math.round(Number(entry.qty))||1));
+}
+// What to load, grouped by where it lives: home places in map order ("מחסן · Box 1"), then one "ברכב" group
+// of things that live in the car (only to check they are there; `missing` when marked out).
+function tripGroups(state, trip){
+  const want=new Map((trip.entries||[]).map(e=>[e.itemId, e])), groups=new Map(), car={key:'car', title:'ברכב', area:'car', items:[]};
+  walk(state.locations||[], l=>{ (l.items||[]).forEach(it=>{
+    const e=want.get(it.id); if(!e) return;
+    const path=getPath(state.locations, l.id), home=isHome(path[0]);
+    const row={item:it, location:l, qty:tripQty(state,e), missing:!home && !!it.out};
+    if(!home){ car.items.push(row); return; }
+    const key=path.slice(0,2).map(x=>x.id).join('/');
+    if(!groups.has(key)) groups.set(key, {key, title:path.slice(0,2).map(x=>x.name).join(' · '), area:'home', items:[]});
+    groups.get(key).items.push(row);
+  }); });
+  return [...groups.values(), ...(car.items.length?[car]:[])];
+}
+function pruneTrips(state){
+  const live=new Set(); walk(state.locations||[], l=>(l.items||[]).forEach(it=>live.add(it.id)));
+  let changed=false;
+  trips(state).forEach(t=>{ const n=(t.entries||[]).length; t.entries=(t.entries||[]).filter(e=>live.has(e.itemId)); if(t.entries.length!==n) changed=true; });
+  return changed;
+}
+// The picker's result: keep the qty of entries still checked, add the new ones at 1, drop the rest.
+function setTripItems(state, tripId, itemIds){
+  const t=findTrip(state, tripId); if(!t) return;
+  const had=new Map(t.entries.map(e=>[e.itemId, e])), ids=new Set(itemIds.filter(id=>findItem(state,id)));
+  t.entries=[...t.entries.filter(e=>ids.has(e.itemId)), ...[...ids].filter(id=>!had.has(id)).map(id=>({itemId:id, qty:1}))];
+}
+function setTripQty(state, tripId, itemId, qty){
+  const e=findTrip(state, tripId)?.entries.find(x=>x.itemId===itemId); if(e) e.qty=tripQty(state, {itemId, qty});
+}
+function duplicateTrip(state, tripId, name){
+  const t=findTrip(state, tripId); if(!t) return null;
+  const d={id:uid('trip'), name, icon:t.icon||'', entries:deepClone(t.entries||[])};
+  trips(state).splice(trips(state).indexOf(t)+1, 0, d); return d;
+}
 // Every active reminder (items + general): late first (most late first), then upcoming (soonest first).
 function maintEntries(state, today=todayStr()){
   const out=[];
@@ -708,7 +756,7 @@ const Store = {
     try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state)); }
     catch(e){ setSaveStatus('error'); }
   },
-  mutate(fn){ fn(this.state); this.save(); Backup.noteEdit(); this._emit(); },
+  mutate(fn){ fn(this.state); pruneTrips(this.state); this.save(); Backup.noteEdit(); this._emit(); },
   reset(seed){ this.state = deepClone(seed); this.save(); this._emit(); },
   replaceFromImport(obj){ delete obj._rev; migrateCarLayout(obj); migrateZones(obj); migrateMaint(obj); migrateGrid(obj); migrateGaps(obj); this.reset(obj); },
   subscribe(fn){ this._subs.push(fn); },
@@ -2921,6 +2969,40 @@ function runSelfTests(){
     App.editMode=false; switchTab('map');
     assert('home: car map unchanged', !document.querySelector('.zcell[data-id="H"]') && !!document.querySelector('.zcell[data-id="C"]'));
     Store.state=ss; App.tab=st; App.editMode=se; [viewLoc,viewCurrentId,viewOpenItem]=sv; [searchQuery,searchOpen,searchView]=sq;
+  })();
+
+  // trips: templates (meta.trips) grouped by where each item lives; car items last, only to check
+  (function(){
+    const ss=Store.state;
+    const S={version:1,car:{},meta:{zoneRows:deepClone(DEFAULT_ZONE_ROWS),trips:[{id:'t1',name:'קמפינג',icon:'⛺',entries:[{itemId:'kit',qty:1},{itemId:'chair',qty:6},{itemId:'tent',qty:1}]}]},locations:[
+      {id:'C',name:'תא כפפות',category:'',x:.5,y:.5,icon:'',color:'',zone:{row:'front',side:'passenger',size:'auto'},children:[],items:[{id:'kit',name:'ערכת עזרה ראשונה',qty:1,note:'',out:todayStr()}]},
+      {id:'G',name:'מחסן',category:'',x:.5,y:.5,icon:'🏚️',color:'',area:'home',items:[],children:[
+        {id:'B1',name:'Box 1',category:'',x:.5,y:.5,icon:'',color:'',items:[{id:'chair',name:'כיסא',qty:4,note:''}],children:[]}]},
+      {id:'Hm',name:'בית',category:'',x:.5,y:.5,icon:'🏠',color:'',area:'home',items:[],children:[
+        {id:'O',name:'Office',category:'',x:.5,y:.5,icon:'',color:'',items:[{id:'tent',name:'אוהל',qty:1,note:''}],children:[]}]}]};
+    const t=()=>trips(S)[0];
+    const g=tripGroups(S, t());
+    assert('trips: groups by place, car last', g.map(x=>x.title).join('|')==='מחסן · Box 1|בית · Office|ברכב' && g[2].area==='car' && g[2].items[0].missing===true && g[0].items[0].missing===false, JSON.stringify(g.map(x=>x.title)));
+    assert('trips: findItem finds item and its location', findItem(S,'tent').location.id==='O' && findItem(S,'nope')===null);
+    assert('trips: qty clamps to item qty', tripQty(S,{itemId:'chair',qty:6})===4 && g[0].items[0].qty===4);
+    findItem(S,'chair').item.qty=2;
+    assert('trips: qty follows a shrunk item', tripQty(S,{itemId:'chair',qty:6})===2 && tripQty(S,{itemId:'chair',qty:0})===1);
+    setTripQty(S,'t1','chair',9);
+    assert('trips: setting qty clamps too', t().entries.find(e=>e.itemId==='chair').qty===2);
+    removeItem(findLocation(S.locations,'O'),'tent');
+    assert('trips: dead entries vanish from groups', !tripGroups(S,t()).some(x=>x.items.some(i=>i.item.id==='tent')));
+    assert('trips: prune drops dead entries', pruneTrips(S)===true && t().entries.map(e=>e.itemId).join()==='kit,chair' && pruneTrips(S)===false);
+    setTripItems(S,'t1',['chair','kit','zzz']);
+    assert('trips: setTripItems keeps existing qty, adds new at 1, ignores unknown', t().entries.map(e=>e.itemId+':'+e.qty).join()==='kit:1,chair:2');
+    setTripItems(S,'t1',['kit']);
+    assert('trips: setTripItems removes unchecked', t().entries.map(e=>e.itemId).join()==='kit');
+    const d=duplicateTrip(S,'t1','קמפינג זוגי');
+    assert('trips: duplicate copies entries', d.id!=='t1' && d.name==='קמפינג זוגי' && trips(S).length===2 && JSON.stringify(d.entries)===JSON.stringify(t().entries) && d.entries!==t().entries);
+    assert('trips: trips() creates the list', Array.isArray(trips({meta:{}})) && trips({}).length===0);
+    Store.state={version:1,car:{},meta:{trips:[{id:'x',name:'x',icon:'',entries:[{itemId:'gone',qty:1}]}]},locations:[]};
+    Store.mutate(()=>{});
+    assert('trips: every change prunes dead entries', Store.state.meta.trips[0].entries.length===0);
+    Store.state=ss;
   })();
 
   // photo grid in search
