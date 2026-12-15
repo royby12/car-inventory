@@ -132,6 +132,14 @@
   .trip-picker .modal-body{flex:1;min-height:0;overflow-y:auto}
   .tp-foot{padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:.5px solid var(--sep);background:var(--card)}
   .tp-row{cursor:pointer;gap:10px}
+  .trip-go{margin:12px 0 4px}
+  .out-tag.in-car{background:color-mix(in srgb,var(--tint) 14%,transparent);color:var(--tint)}
+  .load-progress{padding:0 16px 10px;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--label2)}
+  .load-progress i{height:6px;border-radius:3px;background:linear-gradient(to left,var(--green) var(--p),var(--fill) var(--p))}
+  .load-row{cursor:pointer;gap:10px}
+  .load-row.on .r-text > span{color:var(--label2)}
+  .load-row.on .it-check{background:var(--green);border-color:var(--green)}
+  .load-row.on .it-check::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.4px 2.4px 0;transform:translateY(-1px) rotate(45deg)}
   .tp-row.on .it-check{background:var(--tint);border-color:var(--tint)}
   .tp-row.on .it-check::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.4px 2.4px 0;transform:translateY(-1px) rotate(45deg)}
   /* search: list / photos */
@@ -612,6 +620,21 @@ function duplicateTrip(state, tripId, name){
   const t=findTrip(state, tripId); if(!t) return null;
   const d={id:uid('trip'), name, icon:t.icon||'', entries:deepClone(t.entries||[])};
   trips(state).splice(trips(state).indexOf(t)+1, 0, d); return d;
+}
+/* ---------- loading a trip ----------
+   meta.activeTrip = {tripId, startedAt, checked:{itemId:true}}: one run at a time. Checking an item that lives at
+   home marks it as in the car (item.inCar = 'YYYY-MM-DD'; it keeps its home place). Car items are only checked. */
+function activeTrip(state){ const a=state.meta&&state.meta.activeTrip; return a && findTrip(state,a.tripId) ? a : null; }
+function startTrip(state, tripId, today=todayStr()){ state.meta.activeTrip={tripId, startedAt:today, checked:{}}; }
+function setLoaded(state, itemId, on, today=todayStr()){
+  const a=activeTrip(state), f=findItem(state,itemId); if(!a || !f) return;
+  if(on) a.checked[itemId]=true; else delete a.checked[itemId];
+  if(areaOf(state, f.location.id)==='home'){ if(on) f.item.inCar=today; else delete f.item.inCar; }
+}
+function loadProgress(state){
+  const a=activeTrip(state); if(!a) return {done:0,total:0};
+  const ids=findTrip(state,a.tripId).entries.map(e=>e.itemId).filter(id=>findItem(state,id));
+  return {done:ids.filter(id=>a.checked[id]).length, total:ids.length};
 }
 // Every active reminder (items + general): late first (most late first), then upcoming (soonest first).
 function maintEntries(state, today=todayStr()){
@@ -1447,7 +1470,7 @@ function photoGridHtml(q){
   const {entries, noPhoto}=photoEntries(Store.state, q);
   if(!entries.length) return `<div class="muted">${q ? `אין תמונות שמתאימות ל"${esc(q)}".` : 'אין עדיין פריטים עם תמונה. פתחו פריט והוסיפו לו תמונה.'}</div>`;
   return `<div class="ph-grid">${entries.map(({item:it, location:l})=>`<button type="button" class="ph-cell" data-item="${esc(it.id)}" data-loc="${esc(l.id)}">
-      <span class="ph-img"><img data-photo="${esc(it.photo)}" alt="">${outTagHtml(it)}</span>
+      <span class="ph-img"><img data-photo="${esc(it.photo)}" alt="">${outTagHtml(it)}${inCarTagHtml(it)}</span>
       <span class="ph-name">${q?highlight(it.name,q):esc(it.name)}</span><small>${esc(l.name)}</small></button>`).join('')}</div>
     ${noPhoto?`<div class="ph-foot">${noPhoto===1?'פריט אחד':`${noPhoto} פריטים`} בלי תמונה</div>`:''}`;
 }
@@ -1488,7 +1511,7 @@ function renderSearchResults(){
          const top=getPath(locs,x.location.id)[0];
          return `<button class="row result" data-id="${x.location.id}">
            <span class="r-icon">${x.location.icon||top?.icon||'📦'}</span>
-           <span class="r-text"><span>${highlight(x.item.name,q)}${wrenchHtml(x.item)}${outTagHtml(x.item)}${(x.item.qty||1)>1?` <span class="it-qty-badge">×${x.item.qty}</span>`:''}</span><small>${esc(x.path)}</small></span>
+           <span class="r-text"><span>${highlight(x.item.name,q)}${wrenchHtml(x.item)}${outTagHtml(x.item)}${inCarTagHtml(x.item)}${(x.item.qty||1)>1?` <span class="it-qty-badge">×${x.item.qty}</span>`:''}</span><small>${esc(x.path)}</small></span>
            ${ic('chev','chev')}</button>`;
        }).join('')}</div>` : '';
     res.innerHTML = locHtml+itemHtml || `<div class="muted">לא נמצא פריט או מיקום בשם "${esc(q)}".</div>`;
@@ -1645,13 +1668,17 @@ let tripView=null;   // {modal, id} while a template sheet is open
 function tripsCountText(t){ return plural((t.entries||[]).length,'פריט','פריטים'); }
 function renderTrips(){
   const p=document.getElementById('trips-panel'); if(!p) return;
-  const ts=trips(Store.state);
-  p.innerHTML=`<div class="sec-head"><span class="sec-label">רשימות</span></div>
+  const ts=trips(Store.state), a=activeTrip(Store.state), pr=loadProgress(Store.state);
+  p.innerHTML=(a?`<div class="sec-head"><span class="sec-label">בדרך</span></div>
+    <div class="group"><button class="row active-trip" id="active-trip"><span class="r-icon orange">${esc(findTrip(Store.state,a.tripId).icon||'🧳')}</span>
+      <span class="r-text"><span>${esc(findTrip(Store.state,a.tripId).name)}</span><small>הועמסו ${pr.done} מתוך ${pr.total}</small></span>${ic('chev','chev')}</button></div>`:'')+
+    `<div class="sec-head"><span class="sec-label">רשימות</span></div>
     <div class="group">${ts.map(t=>`<button class="row" data-trip="${esc(t.id)}"><span class="r-icon">${esc(t.icon||'🧳')}</span>
         <span class="r-text"><span>${esc(t.name)}</span><small>${tripsCountText(t)}</small></span>${ic('chev','chev')}</button>`).join('')}
       <button class="row" id="trip-new"><span class="r-icon green">${ic('plus')}</span><span class="r-text"><span>רשימה חדשה</span></span></button></div>
     ${ts.length?'':'<p class="muted">רשימה לכל סוג יציאה (ים, קמפינג, פיקניק…): בוחרים מהציוד מה להעמיס, וכמה.</p>'}`;
   p.querySelectorAll('[data-trip]').forEach(b=>b.addEventListener('click', ()=>openTripSheet(b.dataset.trip)));
+  p.querySelector('#active-trip')?.addEventListener('click', openLoadSheet);
   p.querySelector('#trip-new').addEventListener('click', ()=>nameDialog('רשימה חדשה','למשל: קמפינג זוגי','', name=>{
     let t; Store.mutate(st=>{ t={id:uid('trip'), name, icon:'🧳', entries:[]}; trips(st).push(t); });
     openTripSheet(t.id);
@@ -1698,7 +1725,7 @@ function renderTripSheet(){
   modal.innerHTML=`<div class="modal-head"><button class="circle-btn" data-trip-menu aria-label="פעולות">${ic('dots')}</button>
       <h3>${esc(t.icon||'')} ${esc(t.name)}</h3><button class="circle-btn modal-x" data-x aria-label="סגור">${ic('x')}</button></div>
     <div class="modal-body">
-      ${groups.length?'':'<p class="muted">הרשימה ריקה. הוסיפו ציוד מהבית ומהרכב.</p>'}
+      ${groups.length?`<button class="btn go trip-go" id="trip-go">${activeTrip(Store.state)?.tripId===id?'המשך העמסה':'יוצאים · העמסה'}</button>`:'<p class="muted">הרשימה ריקה. הוסיפו ציוד מהבית ומהרכב.</p>'}
       ${groups.map(g=>`<div class="sec-head"><span class="sec-label">${esc(g.title)}</span>${g.area==='car'?'<span class="sec-note">רק לוודא שזה שם</span>':''}</div>
         <ul class="group">${g.items.map(r=>tripItemRow(r, `
           ${(r.item.qty||1)>1?`<span class="stepper"><button data-dec="${esc(r.item.id)}" aria-label="פחות">${ic('minus')}</button><b class="tq" data-q="${esc(r.item.id)}">${r.qty}</b><button data-inc="${esc(r.item.id)}" aria-label="יותר">${ic('plus')}</button></span>`
@@ -1714,12 +1741,44 @@ function renderTripSheet(){
   modal.querySelectorAll('[data-dec]').forEach(b=>b.addEventListener('click', ()=>Store.mutate(st=>setTripQty(st,id,b.dataset.dec,qty(b.dataset.dec)-1))));
   modal.querySelectorAll('[data-rm]').forEach(b=>b.addEventListener('click', ()=>Store.mutate(st=>{ const tt=findTrip(st,id); tt.entries=tt.entries.filter(e=>e.itemId!==b.dataset.rm); })));
   modal.querySelector('#trip-add').addEventListener('click', ()=>openTripPicker(id));
+  modal.querySelector('#trip-go')?.addEventListener('click', ()=>{
+    const a=activeTrip(Store.state);
+    const go=()=>{ if(activeTrip(Store.state)?.tripId!==id) Store.mutate(st=>startTrip(st,id)); closeSheetOf(modal); tripView=null; openLoadSheet(); };
+    if(!a || a.tripId===id) return go();
+    confirmDialog(`הנסיעה "${findTrip(Store.state,a.tripId).name}" עדיין פעילה. להתחיל העמסה של "${t.name}"? מה שכבר הועמס יישאר מסומן "ברכב".`,{okText:'התחלה'}).then(ok=>{ if(ok) go(); });
+  });
   modal.querySelector('[data-trip-menu]').addEventListener('click', ()=>actionSheet(t.name, [
     {label:'שינוי שם', run:()=>nameDialog('שינוי שם','',t.name, n=>Store.mutate(st=>{ findTrip(st,id).name=n; }))},
     {label:'שכפול', run:()=>{ let d; Store.mutate(st=>{ d=duplicateTrip(st,id,`${t.name} (עותק)`); }); openTripSheet(d.id); }},
     {label:'מחיקה', danger:true, run:()=>confirmDialog(`למחוק את הרשימה "${t.name}"? הציוד עצמו לא נמחק.`,{danger:true, okText:'מחיקה'}).then(ok=>{
       if(!ok) return; closeSheetOf(modal); tripView=null; Store.mutate(st=>deleteTrip(st,id)); })}
   ]));
+}
+// The loading run: same groups as the template, a check per row; checking marks a home item "ברכב".
+let loadView=null;   // the open load sheet
+function openLoadSheet(){
+  if(!activeTrip(Store.state)) return;
+  if(loadView) closeSheetOf(loadView);
+  loadView=makeSheet('tall load-sheet');
+  loadView.closest('.modal-backdrop').addEventListener('click', e=>{ if(e.target===e.currentTarget) loadView=null; });
+  renderLoadSheet();
+}
+function renderLoadSheet(){
+  const modal=loadView; if(!modal) return;
+  const a=activeTrip(Store.state);
+  if(!a || !modal.isConnected){ if(modal.isConnected) closeSheetOf(modal); loadView=null; return; }
+  const t=findTrip(Store.state,a.tripId), pr=loadProgress(Store.state), body=modal.querySelector('.modal-body'), y=body?body.scrollTop:0;
+  modal.innerHTML=headHtml(`${esc(t.icon||'')} ${esc(t.name)}`)+`<div class="load-progress"><span>הועמסו ${pr.done} מתוך ${pr.total}</span>
+      <i style="--p:${pr.total?Math.round(pr.done/pr.total*100):0}%"></i></div>
+    <div class="modal-body">${tripGroups(Store.state,t).map(g=>`<div class="sec-head"><span class="sec-label">${esc(g.title)}</span>${g.area==='car'?'<span class="sec-note">רק לוודא שזה שם</span>':''}</div>
+      <ul class="group">${g.items.map(r=>`<li class="row load-row${a.checked[r.item.id]?' on':''}" role="button" data-load="${esc(r.item.id)}">
+        <span class="it-check"></span>${r.item.photo?`<span class="it-thumb"><img data-photo="${esc(r.item.photo)}" alt=""></span>`:''}
+        <span class="r-text"><span>${esc(r.item.name)}${r.qty>1?` <span class="it-qty-badge">×${r.qty}</span>`:''}</span>${r.missing?'<small class="late">חסר: מסומן מחוץ לרכב</small>':''}</span></li>`).join('')}</ul>`).join('')}
+    </div>`;
+  modal.querySelector('.modal-body').scrollTop=y;
+  hydratePhotos(modal);
+  modal.querySelector('[data-x]').addEventListener('click', ()=>{ closeSheetOf(modal); loadView=null; });
+  modal.querySelectorAll('[data-load]').forEach(r=>r.addEventListener('click', ()=>Store.mutate(st=>setLoaded(st, r.dataset.load, !activeTrip(st).checked[r.dataset.load]))));
 }
 // Choose gear for a template from everything (car and home), with search and photos.
 function openTripPicker(tripId){
@@ -1819,13 +1878,14 @@ function maintRowHtml(it){
       <button class="chip-btn" data-mt-done>✓ בוצע</button></div>`:''}`;
 }
 const outTagHtml=it=>it.out ? '<span class="out-tag">בחוץ</span>' : '';
+const inCarTagHtml=it=>it.inCar ? '<span class="out-tag in-car">ברכב</span>' : '';
 const wrenchHtml=it=>maintStatus(it)?.due ? '<span class="it-wrench" title="דורש תחזוקה" aria-label="דורש תחזוקה">🔧</span>' : '';
 function itemRowHtml(it){
   const sel=viewSelected.has(it.id), open=!viewSelecting && viewOpenItem===it.id, qty=it.qty||1;
   return `<li class="item${sel?' selected':''}${open?' open':''}${it.out?' out':''}" data-id="${it.id}">
     <div class="it-main">${viewSelecting?'<span class="it-check"></span>':''}
       ${it.photo?`<span class="it-thumb"><img data-photo="${esc(it.photo)}" alt=""></span>`:''}
-      <div class="it-text"><span class="it-name">${esc(it.name)}${wrenchHtml(it)}${outTagHtml(it)}</span>${it.note?`<span class="it-note-txt">${esc(it.note)}</span>`:''}</div>
+      <div class="it-text"><span class="it-name">${esc(it.name)}${wrenchHtml(it)}${outTagHtml(it)}${inCarTagHtml(it)}</span>${it.note?`<span class="it-note-txt">${esc(it.note)}</span>`:''}</div>
       ${qty>1?`<span class="it-qty-badge">×${qty}</span>`:''}
       ${viewSelecting?'':`<span class="it-grip" role="button" aria-label="גרירה לשינוי הסדר">${ic('grip')}</span>`}
     </div>
@@ -3188,6 +3248,48 @@ function runSelfTests(){
     Store.state=ss; App.tab=st; App.editMode=se; [viewLoc,viewCurrentId,viewOpenItem]=sv;
   })();
 
+  // loading: "יוצאים" starts a run of a template; checking a home item marks it in the car (item.inCar)
+  (function(){
+    const ss=Store.state, st=App.tab, se=App.editMode, sv=[viewLoc,viewCurrentId,viewOpenItem], sq=[searchQuery,searchOpen,searchView];
+    const T=todayStr();
+    Store.state={version:1,car:{},meta:{zoneRows:deepClone(DEFAULT_ZONE_ROWS),maintTasks:[],gaps:[],trips:[
+        {id:'t1',name:'קמפינג',icon:'⛺',entries:[{itemId:'kit',qty:1},{itemId:'chair',qty:2},{itemId:'tent',qty:1}]},
+        {id:'t2',name:'ים',icon:'🏖️',entries:[{itemId:'chair',qty:1}]}]},locations:[
+      {id:'C',name:'תא כפפות',category:'',x:.5,y:.5,icon:'',color:'',zone:{row:'front',side:'passenger',size:'auto'},children:[],items:[{id:'kit',name:'ערכת עזרה ראשונה',qty:1,note:''}]},
+      {id:'G',name:'מחסן',category:'',x:.5,y:.5,icon:'🏚️',color:'',area:'home',items:[{id:'tent',name:'אוהל',qty:1,note:'',photo:'ph_t'}],children:[
+        {id:'B1',name:'Box 1',category:'',x:.5,y:.5,icon:'',color:'',items:[{id:'chair',name:'כיסא',qty:4,note:''}],children:[]}]}]};
+    const top=()=>[...document.querySelectorAll('.modal')].pop();
+    const closeAll=()=>document.querySelectorAll('.modal-backdrop').forEach(x=>x.remove());
+    closeAll(); viewLoc=null; tripView=null; loadView=null; App.editMode=false; searchOpen=false; searchQuery=''; searchView='list'; switchTab('trips');
+    assert('load: nothing active at first', activeTrip(Store.state)===null && !document.getElementById('active-trip'));
+    openTripSheet('t1'); top().querySelector('#trip-go').click();
+    assert('load: start opens the run', activeTrip(Store.state)?.tripId==='t1' && !!loadView && /0 מתוך 3/.test(top().textContent), top().textContent.slice(0,80));
+    top().querySelector('[data-load="chair"]').click();
+    const chair=()=>findItem(Store.state,'chair').item, kit=()=>findItem(Store.state,'kit').item;
+    assert('load: checking a home item marks it in the car', chair().inCar===T && findItem(Store.state,'chair').location.id==='B1' && top().querySelector('[data-load="chair"]').classList.contains('on'));
+    top().querySelector('[data-load="kit"]').click();
+    assert('load: car items are only checked', !('inCar' in kit()) && activeTrip(Store.state).checked.kit===true);
+    assert('load: progress counts rows', JSON.stringify(loadProgress(Store.state))==='{"done":2,"total":3}' && /2 מתוך 3/.test(top().textContent));
+    top().querySelector('[data-load="chair"]').click();
+    assert('load: unchecking clears inCar', !('inCar' in chair()) && loadProgress(Store.state).done===1);
+    top().querySelector('[data-load="chair"]').click();
+    closeAll(); loadView=null; switchTab('trips');
+    const banner=document.getElementById('active-trip');
+    assert('load: trips tab shows the active trip on top', !!banner && /קמפינג/.test(banner.textContent) && /2 מתוך 3/.test(banner.textContent));
+    banner.click();
+    assert('load: banner reopens the run', !!loadView && !!top().querySelector('[data-load="tent"]'));
+    closeAll(); loadView=null;
+    openTripSheet('t2'); top().querySelector('#trip-go').click();
+    assert('load: starting another asks first', !!document.querySelector('.confirm-bd') && activeTrip(Store.state).tripId==='t1');
+    document.querySelector('.confirm-bd')?.remove(); closeAll(); tripView=null;
+    assert('load: in-car tag on the item row', (openLocationView('B1'), !!viewLoc.querySelector('.item[data-id="chair"] .in-car')));
+    closeAll(); viewLoc=null; viewCurrentId=null;
+    App.tab='home'; searchOpen=true; searchQuery='כיסא'; renderApp();
+    assert('load: in-car tag in search results', !!document.querySelector('#sres .result .in-car'));
+    searchQuery=''; searchOpen=false;
+    Store.state=ss; App.tab=st; App.editMode=se; [viewLoc,viewCurrentId,viewOpenItem]=sv; [searchQuery,searchOpen,searchView]=sq;
+  })();
+
   // photo grid in search
   (function(){
     const ss=Store.state, st=App.tab, se=App.editMode, sv=[viewLoc,viewCurrentId,viewOpenItem], sq=[searchQuery,searchOpen,searchView];
@@ -3273,6 +3375,7 @@ function showTestResults(r){
    ========================================================================= */
 Store.subscribe(()=>{ renderStats(); renderCarMap(); if(App.tab==='home') renderHomeList(); if(App.tab==='trips') renderTrips(); if(viewLoc) renderViewBody();
   if(tripView) renderTripSheet();
+  if(loadView) renderLoadSheet();
   if((App.tab==='map'||App.tab==='home') && searchOpen) renderSearchResults(); });
 if(location.search.includes('test')){
   const r=runSelfTests();
