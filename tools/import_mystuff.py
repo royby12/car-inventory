@@ -21,6 +21,17 @@ LIST_BUNDLES = [('Motorcycle Camping', 'קמפינג סולו', '🏍️')]
 PHOTO_MAX_SIDE, PHOTO_QUALITY = 1280, 75   # same as the app (PHOTO_MAX_SIDE, PHOTO_QUALITY 0.75)
 
 
+class AlreadyImported(Exception):
+    """The backup already holds home places (an earlier import): importing again would duplicate items and photo ids."""
+
+
+def _has_import(locations):
+    for l in locations:
+        if l.get('area') == 'home' or '_imp_' in str(l.get('id', '')):
+            return True
+    return False
+
+
 def read_rows(csv_path):
     with open(csv_path, encoding='utf-8-sig', newline='') as f:
         return list(csv.DictReader(f))
@@ -84,6 +95,8 @@ def _new_loc(lid, name, icon):
 def merge(backup, rows, photo_loader, names=None):
     """Return (new backup, report). `photo_loader(relative_path) -> bytes | None` gives JPEG bytes."""
     names = names or {}
+    if _has_import(backup.get('locations', [])):
+        raise AlreadyImported('בגיבוי כבר יש מקומות בבית. מריצים את הייבוא רק על גיבוי מלפני הייבוא.')
     out = copy.deepcopy(backup)
     out.setdefault('meta', {})
     photos = out.setdefault('photos', {})
@@ -187,7 +200,11 @@ def main(argv):
     if os.path.exists(names_path):
         with open(names_path, encoding='utf-8') as f:
             names = json.load(f)
-    out, rep = merge(backup, read_rows(csvs[0]), sips_loader(ms_dir), names)
+    try:
+        out, rep = merge(backup, read_rows(csvs[0]), sips_loader(ms_dir), names)
+    except AlreadyImported as e:
+        print(e)
+        return 1
     with open(out_path, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=2)
     print(f"יובאו {rep['imported']} פריטים ל-{rep['places']} מקומות חדשים.")

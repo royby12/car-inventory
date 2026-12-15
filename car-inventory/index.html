@@ -1714,11 +1714,11 @@ function renderTrips(){
   }));
 }
 // A one-field sheet asking for a name; calls onName(trimmed name) on save, nothing on cancel.
-function nameDialog(title, placeholder, value, onName){
+function nameDialog(title, placeholder, value, onName, label='שם'){
   {
     const modal=makeSheet('name-dlg');
     modal.innerHTML=headHtml(esc(title))+`<div class="modal-body">
-      <label class="field"><span>שם</span><input type="text" id="nd-name" placeholder="${esc(placeholder)}" value="${esc(value)}" enterkeyhint="done" autocomplete="off"></label>
+      <label class="field"><span>${esc(label)}</span><input type="text" id="nd-name" placeholder="${esc(placeholder)}" value="${esc(value)}" enterkeyhint="done" autocomplete="off"></label>
       <div class="btn-row"><button class="btn go" data-ok>שמירה</button><button class="btn" data-cancel>ביטול</button></div></div>`;
     const inp=modal.querySelector('#nd-name');
     const done=v=>{ closeSheetOf(modal); if(v) onName(v); };
@@ -1778,6 +1778,7 @@ function renderTripSheet(){
   });
   modal.querySelector('[data-trip-menu]').addEventListener('click', ()=>actionSheet(t.name, [
     {label:'שינוי שם', run:()=>nameDialog('שינוי שם','',t.name, n=>Store.mutate(st=>{ findTrip(st,id).name=n; }))},
+    {label:'שינוי אייקון', run:()=>nameDialog('שינוי אייקון','אימוג׳י, למשל 🏖️',t.icon||'', v=>Store.mutate(st=>{ findTrip(st,id).icon=[...v].slice(0,4).join(''); }), 'אייקון')},
     {label:'שכפול', run:()=>{ let d; Store.mutate(st=>{ d=duplicateTrip(st,id,`${t.name} (עותק)`); }); openTripSheet(d.id); }},
     {label:'מחיקה', danger:true, run:()=>confirmDialog(`למחוק את הרשימה "${t.name}"? הציוד עצמו לא נמחק.`,{danger:true, okText:'מחיקה'}).then(ok=>{
       if(!ok) return; closeSheetOf(modal); tripView=null; Store.mutate(st=>deleteTrip(st,id)); })}
@@ -3292,6 +3293,10 @@ function runSelfTests(){
     assert('trips ui: picker adds and removes', findTrip(Store.state,'t1').entries.map(e=>e.itemId).join()==='chair,table');
     top().querySelector('[data-rm="table"]').click();
     assert('trips ui: remove a row', findTrip(Store.state,'t1').entries.map(e=>e.itemId).join()==='chair');
+    top().querySelector('[data-trip-menu]').click();
+    [...document.querySelectorAll('.as-btn')].find(b=>b.textContent==='שינוי אייקון')?.click();
+    const icd=top(); if(icd.querySelector('#nd-name')){ icd.querySelector('#nd-name').value='🏖️'; icd.querySelector('[data-ok]').click(); }
+    assert('trips ui: change the list icon', findTrip(Store.state,'t1').icon==='🏖️');
     top().querySelector('[data-trip-menu]').click();
     [...document.querySelectorAll('.as-btn')].find(b=>b.textContent==='שכפול').click();
     assert('trips ui: duplicate makes a copy', trips(Store.state).some(t=>t.name==='קמפינג (עותק)' && t.entries.length===1));

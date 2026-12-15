@@ -107,5 +107,18 @@ class ImportTest(unittest.TestCase):
         self.assertEqual([by_id[e['itemId']] for e in trips['קמפינג סולו']['entries']], ['סיר קטן'])
         self.assertEqual(report['draft_car_omitted'], ['Car Torch'])
 
+class ReimportTest(unittest.TestCase):
+    def test_refuses_a_backup_that_already_has_an_import(self):
+        _, out, _ = run()
+        _, rows = load()
+        with self.assertRaises(im.AlreadyImported):
+            im.merge(out, rows, lambda rel: None, NAMES)
+
+    def test_refuses_a_backup_with_home_places(self):
+        backup, rows = load()
+        backup['locations'].append({'id': 'loc_x', 'name': 'מחסן', 'area': 'home', 'children': [], 'items': []})
+        with self.assertRaises(im.AlreadyImported):
+            im.merge(backup, rows, lambda rel: None, NAMES)
+
 if __name__ == '__main__':
     unittest.main()
