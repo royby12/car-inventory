@@ -636,6 +636,27 @@ function loadProgress(state){
   const ids=findTrip(state,a.tripId).entries.map(e=>e.itemId).filter(id=>findItem(state,id));
   return {done:ids.filter(id=>a.checked[id]).length, total:ids.length};
 }
+/* ---------- unloading ---------- */
+// Everything marked as in the car, in map order, with the place it goes back to ("מחסן · Box 1").
+function inCarEntries(state){
+  const out=[];
+  walk(state.locations||[], l=>(l.items||[]).forEach(it=>{ if(it.inCar){
+    const path=getPath(state.locations,l.id);
+    out.push({item:it, location:l, path, place:path.slice(0,2).map(x=>x.name).join(' · ')});
+  } }));
+  return out;
+}
+function returnItem(state, itemId){
+  const f=findItem(state,itemId); if(f) delete f.item.inCar;
+  const a=activeTrip(state); if(a) delete a.checked[itemId];
+}
+function returnAll(state){ inCarEntries(state).forEach(e=>returnItem(state, e.item.id)); }
+function endTrip(state){ delete state.meta.activeTrip; }
+// How many went out: the active trip's qty for this item, else all of it.
+function loadedQty(state, it){
+  const a=activeTrip(state), e=a && findTrip(state,a.tripId).entries.find(x=>x.itemId===it.id);
+  return e ? tripQty(state,e) : (it.qty||1);
+}
 // Every active reminder (items + general): late first (most late first), then upcoming (soonest first).
 function maintEntries(state, today=todayStr()){
   const out=[];
@@ -1549,7 +1570,12 @@ function renderMore(){
         <button class="chip-btn" data-out-return>החזרתי</button></div>`).join('')}
       ${outs.length>1?`<button class="row" id="out-all"><span class="r-icon green">${ic('restore')}</span><span class="r-text"><span>החזרתי הכל לרכב</span></span></button>`:''}
     </div></div>`:'';
-  p.innerHTML=`${stale?backupChip():''}${outHtml}${maintHtml}
+  const left=activeTrip(Store.state) ? [] : inCarEntries(Store.state);   // after a trip: still in the car, not back home
+  const incarHtml=left.length?`<div id="incar-sec"><div class="sec-head"><span class="sec-label">עוד ברכב מהנסיעה</span></div>
+    <div class="group">${left.map(e=>`<div class="row out-entry incar-entry" data-loc="${esc(e.location.id)}" data-id="${esc(e.item.id)}">
+        <span class="r-icon gray">🧳</span><span class="r-text"><span>${esc(e.item.name)}</span><small>להחזיר ל: ${esc(e.place)}</small></span>
+        <button class="chip-btn" data-incar-return="${esc(e.item.id)}">החזרתי</button></div>`).join('')}</div></div>`:'';
+  p.innerHTML=`${stale?backupChip():''}${incarHtml}${outHtml}${maintHtml}
     <div class="sec-head"><span class="sec-label">גיבוי ושחזור</span></div>
     <div class="group">
       <button class="row" id="btn-export"><span class="r-icon blue">${ic('cloud')}</span>
@@ -1583,7 +1609,10 @@ function renderMore(){
     if(r.dataset.kind==='item'){ openLocationView(r.dataset.loc); viewOpenItem=r.dataset.id; renderViewBody(); }
     else openMaintTaskDialog(r.dataset.id);
   }));
-  p.querySelectorAll('.out-entry').forEach(r=>r.addEventListener('click', e=>{
+  p.querySelectorAll('[data-incar-return]').forEach(b=>b.addEventListener('click', e=>{ e.stopPropagation(); Store.mutate(st=>returnItem(st,b.dataset.incarReturn)); }));
+  p.querySelectorAll('.incar-entry').forEach(r=>r.addEventListener('click', e=>{ if(e.target.closest('[data-incar-return]')) return;
+    openLocationView(r.dataset.loc); viewOpenItem=r.dataset.id; renderViewBody(); }));
+  p.querySelectorAll('.out-entry:not(.incar-entry)').forEach(r=>r.addEventListener('click', e=>{
     const it=outEntries(Store.state).find(o=>o.id===r.dataset.id)?.ref;
     if(e.target.closest('[data-out-return]')){ e.stopPropagation(); if(it) Store.mutate(()=>setOut(it,false)); return; }
     openLocationView(r.dataset.loc); viewOpenItem=r.dataset.id; renderViewBody();
@@ -1774,11 +1803,39 @@ function renderLoadSheet(){
       <ul class="group">${g.items.map(r=>`<li class="row load-row${a.checked[r.item.id]?' on':''}" role="button" data-load="${esc(r.item.id)}">
         <span class="it-check"></span>${r.item.photo?`<span class="it-thumb"><img data-photo="${esc(r.item.photo)}" alt=""></span>`:''}
         <span class="r-text"><span>${esc(r.item.name)}${r.qty>1?` <span class="it-qty-badge">×${r.qty}</span>`:''}</span>${r.missing?'<small class="late">חסר: מסומן מחוץ לרכב</small>':''}</span></li>`).join('')}</ul>`).join('')}
+      <button class="btn trip-add" id="unload">פריקה אחרי הנסיעה</button>
     </div>`;
   modal.querySelector('.modal-body').scrollTop=y;
   hydratePhotos(modal);
   modal.querySelector('[data-x]').addEventListener('click', ()=>{ closeSheetOf(modal); loadView=null; });
+  modal.querySelector('#unload').addEventListener('click', ()=>{ closeSheetOf(modal); loadView=null; openUnloadSheet(); });
   modal.querySelectorAll('[data-load]').forEach(r=>r.addEventListener('click', ()=>Store.mutate(st=>setLoaded(st, r.dataset.load, !activeTrip(st).checked[r.dataset.load]))));
+}
+// Unload: what is in the car, grouped by where it goes back. "החזרתי" per row; "החזרתי הכל" ends the trip.
+function openUnloadSheet(){
+  const modal=makeSheet('tall unload-sheet');
+  const draw=()=>{
+    if(!modal.isConnected) return;
+    const es=inCarEntries(Store.state), groups=[];
+    es.forEach(e=>{ let g=groups.find(x=>x.place===e.place); if(!g) groups.push(g={place:e.place, rows:[]}); g.rows.push(e); });
+    modal.innerHTML=headHtml('פריקה')+`<div class="modal-body">
+      ${es.length?'<p class="form-note">מה להחזיר, ולאן. סמנו כל פריט כשהוא חוזר למקומו.</p>':'<p class="muted">הכל חזר למקום.</p>'}
+      ${groups.map(g=>`<div class="sec-head"><span class="sec-label">${esc(g.place)}</span></div>
+        <div class="group" data-ret-group="${esc(g.place)}">${g.rows.map(e=>`<div class="row" data-row="${esc(e.item.id)}">
+          ${e.item.photo?`<span class="it-thumb"><img data-photo="${esc(e.item.photo)}" alt=""></span>`:''}
+          <span class="r-text"><span>${esc(e.item.name)}${loadedQty(Store.state,e.item)>1?` <span class="it-qty-badge">×${loadedQty(Store.state,e.item)}</span>`:''}</span><small>${esc(e.path.map(x=>x.name).join(' / '))}</small></span>
+          <button class="chip-btn" data-return="${esc(e.item.id)}">החזרתי</button></div>`).join('')}</div>`).join('')}
+      ${es.length?`<button class="btn go trip-add" id="return-all">החזרתי הכל · סיום הנסיעה</button>`
+        : activeTrip(Store.state)?`<button class="btn go trip-add" id="end-trip">סיום הנסיעה</button>`:''}
+    </div>`;
+    hydratePhotos(modal);
+    modal.querySelector('[data-x]').addEventListener('click', ()=>closeSheetOf(modal));
+    modal.querySelectorAll('[data-return]').forEach(b=>b.addEventListener('click', ()=>{ Store.mutate(st=>returnItem(st,b.dataset.return)); draw(); }));
+    modal.querySelector('#return-all')?.addEventListener('click', ()=>confirmDialog(`להחזיר את כל ${plural(es.length,'הפריט','הפריטים')} למקום ולסיים את הנסיעה?`,{okText:'החזרתי הכל'}).then(ok=>{
+      if(!ok) return; Store.mutate(st=>{ returnAll(st); endTrip(st); }); closeSheetOf(modal); }));
+    modal.querySelector('#end-trip')?.addEventListener('click', ()=>{ Store.mutate(st=>endTrip(st)); closeSheetOf(modal); });
+  };
+  draw();
 }
 // Choose gear for a template from everything (car and home), with search and photos.
 function openTripPicker(tripId){
@@ -3288,6 +3345,43 @@ function runSelfTests(){
     assert('load: in-car tag in search results', !!document.querySelector('#sres .result .in-car'));
     searchQuery=''; searchOpen=false;
     Store.state=ss; App.tab=st; App.editMode=se; [viewLoc,viewCurrentId,viewOpenItem]=sv; [searchQuery,searchOpen,searchView]=sq;
+  })();
+
+  // unload: what goes back, and where; leftovers stay listed under More after the trip ends
+  (function(){
+    const ss=Store.state, st=App.tab, se=App.editMode;
+    const T=todayStr();
+    Store.state={version:1,car:{},meta:{zoneRows:deepClone(DEFAULT_ZONE_ROWS),maintTasks:[],gaps:[],
+      trips:[{id:'t1',name:'קמפינג',icon:'⛺',entries:[{itemId:'chair',qty:2},{itemId:'tent',qty:1},{itemId:'pot',qty:1}]}],
+      activeTrip:{tripId:'t1',startedAt:T,checked:{chair:true,tent:true,pot:true}}},locations:[
+      {id:'G',name:'מחסן',category:'',x:.5,y:.5,icon:'🏚️',color:'',area:'home',items:[{id:'tent',name:'אוהל',qty:1,note:'',inCar:T}],children:[
+        {id:'B1',name:'Box 1',category:'',x:.5,y:.5,icon:'',color:'',items:[{id:'chair',name:'כיסא',qty:4,note:'',inCar:T}],children:[]},
+        {id:'B2',name:'Box 2',category:'',x:.5,y:.5,icon:'',color:'',items:[{id:'pot',name:'סיר',qty:1,note:'',inCar:T}],children:[]}]}]};
+    const top=()=>[...document.querySelectorAll('.modal')].pop();
+    const closeAll=()=>document.querySelectorAll('.modal-backdrop').forEach(x=>x.remove());
+    closeAll(); viewLoc=null; tripView=null; loadView=null; App.editMode=false;
+    Store.mutate(st=>moveItem(st.locations,'pot','B2','B1'));
+    assert('unload: entries list what is in the car', inCarEntries(Store.state).map(e=>e.item.id).sort().join()==='chair,pot,tent');
+    openLoadSheet(); top().querySelector('#unload').click();
+    const labels=[...top().querySelectorAll('.sec-label')].map(e=>e.textContent);
+    assert('unload: groups by the place it returns to', labels.join('|')==='מחסן|מחסן · Box 1', JSON.stringify(labels));
+    assert('unload: moved item shows its new place', !!top().querySelector('[data-ret-group="מחסן · Box 1"] [data-return="pot"]'));
+    assert('unload: rows show what was loaded', /כיסא\s*×2/.test(top().querySelector('[data-row="chair"]')?.textContent||''), top().querySelector('[data-row="chair"]')?.textContent);
+    top().querySelector('[data-return="tent"]').click();
+    assert('unload: returning clears inCar', !('inCar' in findItem(Store.state,'tent').item) && !top().querySelector('[data-return="tent"]'));
+    top().querySelector('#return-all').click();
+    assert('unload: return-all asks first', !!document.querySelector('.confirm-bd') && inCarEntries(Store.state).length===2);
+    document.querySelector('.confirm-bd')?.remove();
+    Store.mutate(st=>{ returnItem(st,'pot'); endTrip(st); });
+    assert('unload: ending keeps what is left in the car', activeTrip(Store.state)===null && findItem(Store.state,'chair').item.inCar===T);
+    closeAll(); loadView=null;
+    switchTab('more');
+    const sec=document.getElementById('incar-sec');
+    assert('unload: More lists leftovers after the trip', !!sec && /כיסא/.test(sec.textContent) && /Box 1/.test(sec.textContent) && !!sec.querySelector('[data-incar-return="chair"]'));
+    sec.querySelector('[data-incar-return="chair"]').click();
+    assert('unload: return from More, section goes away', !('inCar' in findItem(Store.state,'chair').item) && !document.getElementById('incar-sec'));
+    assert('unload: returnAll helper clears everything', (Store.mutate(st=>{ findItem(st,'tent').item.inCar=T; returnAll(st); }), inCarEntries(Store.state).length===0));
+    Store.state=ss; App.tab=st; App.editMode=se;
   })();
 
   // photo grid in search
