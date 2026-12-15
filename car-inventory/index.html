@@ -111,6 +111,21 @@
   .searching .search-scroll{display:block}
   .searching .zones-scroll{display:none}
   .r-count{color:var(--label2);font-size:15px;flex:none}
+  /* search: list / photos */
+  .sres-seg{margin:6px 0 2px;padding:2px;gap:0;border-radius:10px;background:var(--fill)}
+  .seg-pick.sres-seg button{height:30px;border-radius:8px;background:none;font-size:13.5px}
+  .seg-pick.sres-seg button.on{background:var(--card);color:var(--label);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+  .ph-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;margin-top:12px}
+  .ph-cell{display:flex;flex-direction:column;gap:2px;text-align:right;min-width:0;color:var(--label)}
+  .ph-img{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--fill);margin-bottom:3px}
+  .ph-img img{width:100%;height:100%;object-fit:cover;display:block}
+  .ph-img.missing img{visibility:hidden}
+  .ph-img .out-tag{position:absolute;top:6px;right:6px;margin:0}
+  .ph-cell:active .ph-img{filter:brightness(.9)}
+  .ph-name,.ph-cell small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ph-name{font-size:13px;font-weight:600}
+  .ph-cell small{font-size:11.5px;color:var(--label2)}
+  .ph-foot{margin-top:16px;text-align:center;font-size:13px;color:var(--label2)}
   /* zones view */
   .zones-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:12px 14px}
   .has-search .zones-scroll{top:56px;padding-top:4px}
@@ -750,11 +765,16 @@ async function compressPhoto(file){
 const blobToDataUrl=b=>new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(b); });
 const dataUrlToBlob=u=>fetch(u).then(r=>r.blob());
 // Fill in <img data-photo="id"> placeholders once their blobs are loaded.
-function hydratePhotos(root){
-  root.querySelectorAll('img[data-photo]:not([src])').forEach(async img=>{
+// lazy: load each one only as it scrolls near view of `root` (a long photo grid would otherwise read every blob at once).
+function hydratePhotos(root, lazy=false){
+  const imgs=root.querySelectorAll('img[data-photo]:not([src])');
+  const load=async img=>{
     const u=await Photos.url(img.dataset.photo).catch(()=>null);
-    if(u) img.src=u; else img.closest('.it-thumb,.ph-box')?.classList.add('missing');
-  });
+    if(u) img.src=u; else img.closest('.it-thumb,.ph-box,.ph-img')?.classList.add('missing');
+  };
+  if(!lazy || !('IntersectionObserver' in window)){ imgs.forEach(load); return; }
+  const io=new IntersectionObserver(es=>es.forEach(en=>{ if(en.isIntersecting){ io.unobserve(en.target); load(en.target); } }), {root, rootMargin:'400px 0px'});
+  imgs.forEach(img=>io.observe(img));
 }
 // Image from the clipboard (iOS shows its "Paste" bubble first). null = no image, 'denied' = user dismissed.
 async function readClipboardImage(){
@@ -800,7 +820,8 @@ let viewArranging = false, viewArrPick = null;   // "arrange sub-locations" mode
 let viewSelecting = false;     // multi-select mode in the location sheet
 let viewOpenItem = null;       // item expanded for inline editing
 let searchQuery = '';
-let searchOpen = false;   // the car screen is showing search results instead of the map
+let searchOpen = false;
+let searchView = 'list';  // search results as a list, or as a grid of item photos   // the car screen is showing search results instead of the map
 
 /* ---------- Icons (inline SVG, stroke = currentColor) ---------- */
 const ICONS = {
@@ -1285,10 +1306,38 @@ function locRowHtml(l, sub, q){
     <span class="r-text"><span>${q?highlight(l.name,q):esc(l.name)}</span>${sub?`<small>${esc(sub)}</small>`:''}</span>
     <span class="r-count">${countItems(l)}</span>${ic('chev','chev')}</button>`;
 }
+// Items with a photo, in map order. A query matches the item's name or any location on its path.
+function photoEntries(state, q=''){
+  const ql=q.trim().toLowerCase(), out=[]; let noPhoto=0;
+  walk(state.locations, l=>{
+    const path=getPath(state.locations, l.id), inPath=ql && path.some(x=>x.name.toLowerCase().includes(ql));
+    (l.items||[]).forEach(it=>{
+      if(ql && !inPath && !it.name.toLowerCase().includes(ql)) return;
+      if(it.photo) out.push({item:it, location:l}); else noPhoto++;
+    });
+  });
+  return {entries:out, noPhoto};
+}
+function photoGridHtml(q){
+  const {entries, noPhoto}=photoEntries(Store.state, q);
+  if(!entries.length) return `<div class="muted">${q ? `אין תמונות שמתאימות ל"${esc(q)}".` : 'אין עדיין פריטים עם תמונה. פתחו פריט והוסיפו לו תמונה.'}</div>`;
+  return `<div class="ph-grid">${entries.map(({item:it, location:l})=>`<button type="button" class="ph-cell" data-item="${esc(it.id)}" data-loc="${esc(l.id)}">
+      <span class="ph-img"><img data-photo="${esc(it.photo)}" alt="">${outTagHtml(it)}</span>
+      <span class="ph-name">${q?highlight(it.name,q):esc(it.name)}</span><small>${esc(l.name)}</small></button>`).join('')}</div>
+    ${noPhoto?`<div class="ph-foot">${noPhoto===1?'פריט אחד':`${noPhoto} פריטים`} בלי תמונה</div>`:''}`;
+}
 function renderSearchResults(){
   const res=document.getElementById('sres'); if(!res) return;
   const q=searchQuery.trim(), locs=Store.state.locations;
-  if(!q){
+  const seg=`<div class="seg-pick sres-seg">${[['list','רשימה'],['photos','תמונות']].map(([v,t])=>
+    `<button type="button" data-sview="${v}" class="${searchView===v?'on':''}" aria-pressed="${searchView===v}">${t}</button>`).join('')}</div>`;
+  if(searchView==='photos'){
+    res.innerHTML=seg+photoGridHtml(q);
+    hydratePhotos(res, true);
+    res.querySelectorAll('.ph-cell').forEach(b=>b.addEventListener('click', ()=>{
+      openLocationView(b.dataset.loc); viewOpenItem=b.dataset.item; renderViewBody();
+    }));
+  } else if(!q){
     // Nothing typed yet: every location, grouped by its row in the car (front to back), like the map.
     if(ensureZones(Store.state)) Store.save();
     const html=Store.state.meta.zoneRows.map(r=>{
@@ -1314,6 +1363,11 @@ function renderSearchResults(){
        }).join('')}</div>` : '';
     res.innerHTML = locHtml+itemHtml || `<div class="muted">לא נמצא פריט או מיקום בשם "${esc(q)}".</div>`;
   }
+  if(searchView!=='photos') res.insertAdjacentHTML('afterbegin', seg);
+  res.querySelectorAll('[data-sview]').forEach(b=>b.addEventListener('click', ()=>{
+    if(searchView===b.dataset.sview) return;
+    searchView=b.dataset.sview; res.scrollTop=0; renderSearchResults();
+  }));
   res.querySelectorAll('.result').forEach(b=>b.addEventListener('click', ()=>openLocationView(b.dataset.id)));
   res.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click', ()=>openLocationView(b.dataset.open)));
 }
@@ -2723,6 +2777,41 @@ function runSelfTests(){
     Store.state=ss; App.tab=st; App.editMode=se; [viewLoc,viewCurrentId,viewOpenItem]=sv; [searchQuery,searchOpen]=sq;
   })();
 
+  // photo grid in search
+  (function(){
+    const ss=Store.state, st=App.tab, se=App.editMode, sv=[viewLoc,viewCurrentId,viewOpenItem], sq=[searchQuery,searchOpen,searchView];
+    Store.state={version:1,car:{},meta:{carLayout:CAR_LAYOUT_VERSION,zonesLayout:ZONES_VERSION,zoneRows:deepClone(DEFAULT_ZONE_ROWS),maintTasks:[],gaps:[]},locations:[
+      {id:'P',name:'תא כפפות',category:'',x:.5,y:.5,icon:'',color:'',zone:{row:'front',side:'passenger',size:'auto'},children:[],
+        items:[{id:'p1',name:'פנס',qty:1,note:'',photo:'ph_a'},{id:'p2',name:'ספר <רכב>',qty:1,note:'',out:todayStr()},{id:'p3',name:'מטען',qty:1,note:'',photo:'ph_b'}]},
+      {id:'D',name:'מגירה',category:'',x:.5,y:.5,icon:'',color:'',zone:{row:'drawer',side:'center',size:'auto'},items:[],children:[
+        {id:'D1',name:'תא ימין',category:'',x:0,y:0,icon:'',color:'',children:[],items:[{id:'d1',name:'כבלים',qty:1,note:'',photo:'ph_c'},{id:'d2',name:'אזיקונים',qty:1,note:''}]},
+        {id:'D2',name:'תא שמאל',category:'',x:0,y:0,icon:'',color:'',children:[],items:[]}]}]};
+    App.tab='map'; App.editMode=false; searchOpen=false; searchQuery=''; searchView='list'; viewLoc=null; renderApp();
+    // photo grid
+    let pe=photoEntries(Store.state);
+    assert('photos: entries are items with a photo, in map order', pe.entries.map(x=>x.item.id).join()==='p1,p3,d1' && pe.noPhoto===2, JSON.stringify(pe.entries.map(x=>x.item.id)));
+    assert('photos: query matches item names', photoEntries(Store.state,'מטען').entries.map(x=>x.item.id).join()==='p3');
+    assert('photos: query matches a location on the path', photoEntries(Store.state,'מגירה').entries.map(x=>x.item.id).join()==='d1' && photoEntries(Store.state,'מגירה').noPhoto===1);
+    searchOpen=true; renderApp();
+    const segOn=()=>document.querySelector('#sres [data-sview].on')?.dataset.sview;
+    assert('photos: search opens on the list', segOn()==='list' && !!document.querySelector('#sres .row'));
+    document.querySelector('#sres [data-sview="photos"]').click();
+    const cells=()=>[...document.querySelectorAll('#sres .ph-cell')];
+    assert('photos: switch shows the grid', segOn()==='photos' && cells().length===3 && /2 פריטים בלי תמונה/.test(document.querySelector('.ph-foot')?.textContent||''));
+    assert('photos: cell has name and its location', cells()[2].querySelector('.ph-name').textContent==='כבלים' && cells()[2].querySelector('small').textContent==='תא ימין');
+    searchQuery='כבל'; renderSearchResults();
+    assert('photos: typing filters the grid and keeps the view', segOn()==='photos' && cells().length===1 && !!cells()[0].querySelector('mark'));
+    searchQuery='zzz'; renderSearchResults();
+    assert('photos: nothing matches', cells().length===0 && /אין תמונות שמתאימות/.test(document.getElementById('sres').textContent));
+    searchQuery=''; renderSearchResults();
+    cells()[2].click();
+    assert('photos: tapping opens the location with the item open', viewCurrentId==='D1' && viewOpenItem==='d1');
+    closeSheetOf(viewLoc); viewLoc=null; viewCurrentId=null;
+    document.querySelector('#sres [data-sview="list"]').click();
+    assert('photos: back to the list', segOn()==='list' && !document.querySelector('#sres .ph-grid'));
+    Store.state=ss; App.tab=st; App.editMode=se; [viewLoc,viewCurrentId,viewOpenItem]=sv; [searchQuery,searchOpen,searchView]=sq;
+  })();
+
   }catch(err){
     assert('self-tests: suite threw', false, String(err && err.stack || err));
   }finally{
@@ -2754,8 +2843,11 @@ async function runPhotoTests(){
     await restorePhotos(obj);
     ok('photos/restore: photos key stripped from data', !('photos' in obj));
     const r=await Photos.get('ph_test'); ok('photos/restore: blob written back', r && r.size===4);
-    await Photos.gc({locations:[]});
+    // gc against every stored photo except the test one: an empty state here would wipe the user's real photos
+    const keep=(await Photos.keys()).filter(k=>k!=='ph_test');
+    await Photos.gc({locations:[{id:'gc', items:keep.map((k,i)=>({id:'gc'+i, name:'x', photo:k}))}]});
     ok('photos/gc: unreferenced photo removed', !(await Photos.get('ph_test')));
+    ok('photos/gc: the user\'s own photos are kept', (await Photos.keys()).length===keep.length);
   }catch(e){ ok('photos: async suite threw', false, String(e)); }
   return out;
 }
