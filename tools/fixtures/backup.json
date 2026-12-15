@@ -1,0 +1,4 @@
+{"version":1,"car":{"make":"Test"},"meta":{"zoneRows":[{"id":"cargo","name":"תא מטען"}],"gaps":[]},
+ "locations":[{"id":"loc_car","name":"תא מטען","category":"","x":0.5,"y":0.5,"icon":"📦","color":"","zone":{"row":"cargo","side":"center","size":"auto"},
+   "children":[],"items":[{"id":"item_x","name":"פנס","qty":1,"note":"","photo":"ph_old"}]}],
+ "photos":{"ph_old":"data:image/jpeg;base64,AAAA"}}
