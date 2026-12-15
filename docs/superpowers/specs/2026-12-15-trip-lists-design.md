@@ -72,7 +72,7 @@
   - פריט שנמכר (`Sold Phase`) — לא מיובא.
   - פריטים שהושאלו (`Given to`) — למקום **"אצל מאיה"** (לפי `Given to`).
   - בלי `item container` — למקום **"לא משויך"**.
-  - `item container` עם `|` הופך להיררכיה: `Garage|Big Folding Box 1|Pegs Storage Bag` → מחסן ← Big Folding Box 1 ← Pegs Storage Bag. שורש: `Garage`→**מחסן**, `Home`→**בית**, `Motorcycle`→**אופנוע**. שמות הארגזים והפריטים נשארים באנגלית.
+  - `item container` עם `|` הופך להיררכיה: `Garage|Big Folding Box 1|Pegs Storage Bag` → מחסן ← Big Folding Box 1 ← Pegs Storage Bag. שורש: `Garage`→**מחסן**, `Home`→**בית**, `Motorcycle`→**אופנוע**. **שמות הפריטים והמקומות מתורגמים לעברית** (Folding Chair → כיסא מתקפל, Big Folding Box 1 → ארגז מתקפל גדול 1). שמות מותג ודגם נשארים כמו שהם (Naturehike, Baseus, Soto). התרגום הוא טבלת שם-אנגלי→שם-עברי שרוי עובר עליה ומאשר לפני יצירת הקובץ; היא קלט לסקריפט ולא נשמרת במאגר (שמות הציוד של רוי לא נכנסים לקוד).
   - תמונה: הראשונה ב-`item images`, דחוסה ל-JPEG כמו באפליקציה.
   - כמות 1 לכל פריט; פריטים באותו שם ובאותו מקום מאוחדים לפריט אחד עם כמות (6 מקרים, למשל Folding Chair ב-Big Folding Box 1). סה״כ כ-178 פריטים לייבוא.
 - טיוטות רשימות: `Car Camping Phase` → **קמפינג משפחתי**, `Motorcycle Camping` (bundles) → **קמפינג סולו**, `Beach Gear Phase` → **ים**, `Emergency Phase` → **חירום**. 62 פריטים ברשימות האלה, מתוכם 10 ברכב: **פריטי הרכב מושמטים מהטיוטות** (השמות לא תואמים) ונרשמים בדוח, ורוי מוסיף אותם בבחירה.
