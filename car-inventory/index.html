@@ -145,6 +145,10 @@
   /* search: list / photos */
   .sres-seg{margin:6px 0 2px;padding:2px;gap:0;border-radius:10px;background:var(--fill)}
   .seg-pick.sres-seg button{height:30px;border-radius:8px;background:none;font-size:13.5px}
+  .sres-scope{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .sres-scope::-webkit-scrollbar{display:none}
+  .sres-scope button{flex:none;height:30px;padding:0 14px;border-radius:15px;background:var(--fill);color:var(--label);font-size:13.5px;font-weight:500}
+  .sres-scope button.on{background:var(--tint);color:#fff}
   .seg-pick.sres-seg button.on{background:var(--card);color:var(--label);box-shadow:0 1px 3px rgba(0,0,0,.14)}
   .ph-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;margin-top:12px}
   .ph-cell{display:flex;flex-direction:column;gap:2px;text-align:right;min-width:0;color:var(--label)}
@@ -944,7 +948,8 @@ let viewSelecting = false;     // multi-select mode in the location sheet
 let viewOpenItem = null;       // item expanded for inline editing
 let searchQuery = '';
 let searchOpen = false;
-let searchView = 'list';  // search results as a list, or as a grid of item photos   // the car screen is showing search results instead of the map
+let searchView = 'list';  // search results as a list, or as a grid of item photos
+let searchScope = 'all';  // where to search: 'all', 'car', or the id of a top-level home place (בית, מחסן…)
 
 /* ---------- Icons (inline SVG, stroke = currentColor) ---------- */
 const ICONS = {
@@ -1475,10 +1480,20 @@ function locRowHtml(l, sub, q){
     <span class="r-text"><span>${q?highlight(l.name,q):esc(l.name)}</span>${sub?`<small>${esc(sub)}</small>`:''}</span>
     <span class="r-count">${countItems(l)}</span>${ic('chev','chev')}</button>`;
 }
+// The search scopes on offer: everything, the car, and each top-level home place.
+function searchScopes(state){
+  return [{id:'all',label:'הכל'},{id:'car',label:'רכב'},...homeLocations(state).map(h=>({id:h.id,label:h.name}))];
+}
+function inScope(state, locId, scope){
+  if(!scope || scope==='all') return true;
+  if(scope==='car') return areaOf(state, locId)==='car';
+  return getPath(state.locations, locId)[0]?.id===scope;
+}
 // Items with a photo, in map order. A query matches the item's name or any location on its path.
-function photoEntries(state, q=''){
+function photoEntries(state, q='', scope='all'){
   const ql=q.trim().toLowerCase(), out=[]; let noPhoto=0;
   walk(state.locations, l=>{
+    if(!inScope(state, l.id, scope)) return;
     const path=getPath(state.locations, l.id), inPath=ql && path.some(x=>x.name.toLowerCase().includes(ql));
     (l.items||[]).forEach(it=>{
       if(ql && !inPath && !it.name.toLowerCase().includes(ql)) return;
@@ -1488,7 +1503,7 @@ function photoEntries(state, q=''){
   return {entries:out, noPhoto};
 }
 function photoGridHtml(q){
-  const {entries, noPhoto}=photoEntries(Store.state, q);
+  const {entries, noPhoto}=photoEntries(Store.state, q, searchScope);
   if(!entries.length) return `<div class="muted">${q ? `אין תמונות שמתאימות ל"${esc(q)}".` : 'אין עדיין פריטים עם תמונה. פתחו פריט והוסיפו לו תמונה.'}</div>`;
   return `<div class="ph-grid">${entries.map(({item:it, location:l})=>`<button type="button" class="ph-cell" data-item="${esc(it.id)}" data-loc="${esc(l.id)}">
       <span class="ph-img"><img data-photo="${esc(it.photo)}" alt="">${outTagHtml(it)}${inCarTagHtml(it)}</span>
@@ -1498,17 +1513,23 @@ function photoGridHtml(q){
 function renderSearchResults(){
   const res=document.getElementById('sres'); if(!res) return;
   const q=searchQuery.trim(), locs=Store.state.locations;
+  const scopes=searchScopes(Store.state);
+  if(!scopes.some(x=>x.id===searchScope)) searchScope='all';
+  const scope=searchScope, inS=l=>inScope(Store.state, l.id, scope);
   const seg=`<div class="seg-pick sres-seg">${[['list','רשימה'],['photos','תמונות']].map(([v,t])=>
-    `<button type="button" data-sview="${v}" class="${searchView===v?'on':''}" aria-pressed="${searchView===v}">${t}</button>`).join('')}</div>`;
+    `<button type="button" data-sview="${v}" class="${searchView===v?'on':''}" aria-pressed="${searchView===v}">${t}</button>`).join('')}</div>`
+    + (scopes.length>2 ? `<div class="sres-scope" role="group" aria-label="איפה לחפש">${scopes.map(x=>
+    `<button type="button" data-scope="${esc(x.id)}" class="${scope===x.id?'on':''}" aria-pressed="${scope===x.id}">${esc(x.label)}</button>`).join('')}</div>` : '');
+  const emptyView = scope==='all' ? (App.tab==='home' ? 'home' : 'car') : scope==='car' ? 'car' : 'home';
   if(searchView==='photos'){
     res.innerHTML=seg+photoGridHtml(q);
     hydratePhotos(res, true);
     res.querySelectorAll('.ph-cell').forEach(b=>b.addEventListener('click', ()=>{
       openLocationView(b.dataset.loc); viewOpenItem=b.dataset.item; renderViewBody();
     }));
-  } else if(!q && App.tab==='home'){
-    // Nothing typed on the home tab: every home place, grouped under its top-level place.
-    const html=homeLocations(Store.state).map(h=>`<div class="sec-head"><span class="sec-label">${esc(h.name)}</span></div>
+  } else if(!q && emptyView==='home'){
+    // Nothing typed, looking at home: home places (or just the chosen one), grouped under the top-level place.
+    const html=homeLocations(Store.state).filter(inS).map(h=>`<div class="sec-head"><span class="sec-label">${esc(h.name)}</span></div>
       <div class="group">${[h,...(h.children||[])].map(l=>locRowHtml(l, l===h ? '' : (l.children||[]).map(c=>c.name).join(' · '))).join('')}</div>`).join('');
     res.innerHTML = html || `<div class="muted">אין עדיין מקומות בבית.</div>`;
   } else if(!q){
@@ -1523,8 +1544,8 @@ function renderSearchResults(){
     res.innerHTML = html || `<div class="muted">אין מיקומים עדיין. לחצו "עריכה" ואז ＋ כדי להוסיף.</div>`;
   } else {
     const ql=q.toLowerCase(), found=[];
-    walk(locs, l=>{ if(l.name.toLowerCase().includes(ql)) found.push(l); });
-    const r=searchItems(locs,q);
+    walk(locs, l=>{ if(inS(l) && l.name.toLowerCase().includes(ql)) found.push(l); });
+    const r=searchItems(locs,q).filter(x=>inS(x.location));
     const locHtml = found.length ? `<div class="sec-head"><span class="sec-label">מיקומים</span></div>
       <div class="group">${found.map(l=>locRowHtml(l, getPath(locs,l.id).slice(0,-1).map(x=>x.name).join(' / '), q)).join('')}</div>` : '';
     const itemHtml = r.length ? `<div class="sec-head"><span class="sec-label">${r.length===1?'פריט אחד':`${r.length} פריטים`}</span></div>
@@ -1538,6 +1559,10 @@ function renderSearchResults(){
     res.innerHTML = locHtml+itemHtml || `<div class="muted">לא נמצא פריט או מיקום בשם "${esc(q)}".</div>`;
   }
   if(searchView!=='photos') res.insertAdjacentHTML('afterbegin', seg);
+  res.querySelectorAll('[data-scope]').forEach(b=>b.addEventListener('click', ()=>{
+    if(searchScope===b.dataset.scope) return;
+    searchScope=b.dataset.scope; res.scrollTop=0; renderSearchResults();
+  }));
   res.querySelectorAll('[data-sview]').forEach(b=>b.addEventListener('click', ()=>{
     if(searchView===b.dataset.sview) return;
     searchView=b.dataset.sview; res.scrollTop=0; renderSearchResults();
@@ -3387,6 +3412,41 @@ function runSelfTests(){
     assert('unload: return from More, section goes away', !('inCar' in findItem(Store.state,'chair').item) && !document.getElementById('incar-sec'));
     assert('unload: returnAll helper clears everything', (Store.mutate(st=>{ findItem(st,'tent').item.inCar=T; returnAll(st); }), inCarEntries(Store.state).length===0));
     Store.state=ss; App.tab=st; App.editMode=se;
+  })();
+
+  // search scope: everything, only the car, or one top-level home place (בית, מחסן…)
+  (function(){
+    const ss=Store.state, st=App.tab, se=App.editMode, sv=[viewLoc,viewCurrentId,viewOpenItem], sq=[searchQuery,searchOpen,searchView,searchScope];
+    Store.state={version:1,car:{},meta:{zoneRows:deepClone(DEFAULT_ZONE_ROWS),maintTasks:[],gaps:[]},locations:[
+      {id:'C',name:'תא כפפות',category:'',x:.5,y:.5,icon:'',color:'',zone:{row:'front',side:'passenger',size:'auto'},children:[],items:[{id:'i1',name:'כבל רכב',qty:1,note:'',photo:'ph_1'}]},
+      {id:'H',name:'בית',category:'',x:.5,y:.5,icon:'🏠',color:'',area:'home',children:[],items:[{id:'i2',name:'כבל בית',qty:1,note:'',photo:'ph_2'}]},
+      {id:'G',name:'מחסן',category:'',x:.5,y:.5,icon:'🏚️',color:'',area:'home',items:[],children:[
+        {id:'B1',name:'Box 1',category:'',x:.5,y:.5,icon:'',color:'',items:[{id:'i3',name:'כבל מחסן',qty:1,note:'',photo:'ph_3'}],children:[]}]}]};
+    document.querySelectorAll('.modal-backdrop').forEach(x=>x.remove());
+    viewLoc=null; App.tab='map'; App.editMode=false; searchOpen=true; searchQuery='כבל'; searchView='list'; searchScope='all'; renderApp();
+    const res=()=>document.getElementById('sres');
+    const scopes=[...res().querySelectorAll('[data-scope]')].map(b=>b.textContent.trim());
+    assert('search scope: chips for all, car and each home place', scopes.join('|')==='הכל|רכב|בית|מחסן', JSON.stringify(scopes));
+    const hits=()=>[...res().querySelectorAll('.result')].map(b=>b.dataset.id).join();
+    assert('search scope: all finds everything', hits()==='C,H,B1', hits());
+    res().querySelector('[data-scope="car"]').click();
+    assert('search scope: car only', hits()==='C' && searchScope==='car' && res().querySelector('[data-scope="car"]').classList.contains('on'), hits());
+    res().querySelector('[data-scope="G"]').click();
+    assert('search scope: one home place includes its boxes', hits()==='B1', hits());
+    searchQuery='box'; renderSearchResults();
+    assert('search scope: place matches are filtered too', [...res().querySelectorAll('[data-open]')].map(b=>b.dataset.open).join()==='B1');
+    searchQuery='תא'; renderSearchResults();
+    assert('search scope: nothing outside the scope', !res().querySelector('[data-open="C"]') && /לא נמצא/.test(res().textContent));
+    searchQuery='כבל'; searchView='photos'; renderSearchResults();
+    assert('search scope: photo grid follows the scope', [...res().querySelectorAll('.ph-cell')].map(b=>b.dataset.item).join()==='i3' && !!res().querySelector('[data-scope="G"].on'));
+    searchView='list'; searchQuery=''; renderSearchResults();
+    assert('search scope: empty query shows that place only', /Box 1/.test(res().textContent) && !res().querySelector('[data-open="C"]') && !res().querySelector('[data-open="H"]'));
+    res().querySelector('[data-scope="car"]').click();
+    assert('search scope: empty query on car shows car places', !!res().querySelector('[data-open="C"]') && !res().querySelector('[data-open="G"]'));
+    searchScope='gone'; searchQuery='כבל'; renderSearchResults();
+    assert('search scope: a deleted place falls back to all', hits()==='C,H,B1' && searchScope==='all');
+    searchOpen=false;
+    Store.state=ss; App.tab=st; App.editMode=se; [viewLoc,viewCurrentId,viewOpenItem]=sv; [searchQuery,searchOpen,searchView,searchScope]=sq;
   })();
 
   // photo grid in search

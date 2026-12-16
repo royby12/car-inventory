@@ -109,6 +109,8 @@ python3 -m http.server 8765 --directory car-inventory
 
 `meta.trips` הן רשימות הנסיעה: `[{id, name, icon, entries:[{itemId, qty}]}]`. `meta.activeTrip` (`{tripId, startedAt, checked}`) היא הנסיעה הפעילה, ו-`inCar` (`YYYY-MM-DD`) על פריט מהבית מסמן שהוא ברכב.
 
+בחיפוש אפשר לצמצם ל**רכב** או למקום ראשי אחד בבית (בית, מחסן…).
+
 `zone` הוא המקום במפת הרכב: `row` (מזהה שורה מ-`zoneRows`), `side` (`driver` / `center` / `passenger`) ו-`size` (`auto` / `s` / `m` / `l`).
 `gridCols` (אופציונלי, 1–4) הוא מספר העמודות של תתי-המיקומים; הם ממלאים את הרשת שורה-שורה מימין לפי הסדר שלהם.
 `out` (אופציונלי, `YYYY-MM-DD`) הוא התאריך שבו הפריט הוצא מהרכב; כשהוא מוחזר השדה נמחק.
